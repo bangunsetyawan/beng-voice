@@ -1,0 +1,226 @@
+{
+  "total_raw_files": 11,
+  "total_raw_duration_sec": 1300.95,
+  "total_raw_duration_min": 21.68,
+  "kept_clips": 138,
+  "rejected_clips": 8,
+  "kept_duration_sec": 1128.92,
+  "kept_duration_min": 18.82,
+  "style_breakdown": {
+    "tenang": {
+      "clips": 23,
+      "duration_sec": 165.48
+    },
+    "natural": {
+      "clips": 95,
+      "duration_sec": 793.45
+    },
+    "tegas": {
+      "clips": 20,
+      "duration_sec": 169.99
+    }
+  },
+  "wpm_stats": {
+    "min": 66.9,
+    "median": 106.7,
+    "max": 176.0
+  },
+  "per_source": {
+    "bagian1.flac": {
+      "style": "natural",
+      "raw_sec": 208.99,
+      "kept": 19,
+      "rejected": 3
+    },
+    "bagian2.flac": {
+      "style": "tenang",
+      "raw_sec": 160.08,
+      "kept": 18,
+      "rejected": 1
+    },
+    "bagian3.flac": {
+      "style": "tegas",
+      "raw_sec": 145.55,
+      "kept": 15,
+      "rejected": 1
+    },
+    "bagian4.flac": {
+      "style": "natural",
+      "raw_sec": 167.69,
+      "kept": 19,
+      "rejected": 0
+    },
+    "bagian5.flac": {
+      "style": "natural",
+      "raw_sec": 168.03,
+      "kept": 18,
+      "rejected": 1
+    },
+    "suarabeng-bonus.flac": {
+      "style": "natural",
+      "raw_sec": 174.19,
+      "kept": 18,
+      "rejected": 1
+    },
+    "suarabeng-natual.flac": {
+      "style": "natural",
+      "raw_sec": 41.46,
+      "kept": 4,
+      "rejected": 1
+    },
+    "suarabeng-tenang.flac": {
+      "style": "tenang",
+      "raw_sec": 39.86,
+      "kept": 5,
+      "rejected": 0
+    },
+    "suarabeng-tegas.flac": {
+      "style": "tegas",
+      "raw_sec": 43.62,
+      "kept": 5,
+      "rejected": 0
+    },
+    "suarabeng2.flac": {
+      "style": "natural",
+      "raw_sec": 81.42,
+      "kept": 9,
+      "rejected": 0
+    },
+    "suarabeng.flac": {
+      "style": "natural",
+      "raw_sec": 70.05,
+      "kept": 8,
+      "rejected": 0
+    }
+  },
+  "sample_transcripts": [
+    {
+      "id": "utt_0001",
+      "style": "natural",
+      "dur": 7.23,
+      "wpm": 107.9,
+      "text": "Dalam dua dekade terakhir, ada satu perubahan besar yang berlangsung nyaris tanpa suara."
+    },
+    {
+      "id": "utt_0002",
+      "style": "natural",
+      "dur": 9.368,
+      "wpm": 102.5,
+      "text": "Manusia modern memiliki akses terhadap informasi yang jauh lebih luas dibanding dengan generasi manapun dalam sejarah."
+    },
+    {
+      "id": "utt_0003",
+      "style": "natural",
+      "dur": 9.27,
+      "wpm": 97.1,
+      "text": "Namun, dibalik kemudahan itu muncul sebuah paradok yang semakin sering dibahas dalam berbagai riset kehidupan."
+    },
+    {
+      "id": "utt_0004",
+      "style": "natural",
+      "dur": 8.708,
+      "wpm": 96.5,
+      "text": "Contohnya, semakin mudah hidup yang kita jalani, semakin sering pula kita merasa kehabisan waktu."
+    },
+    {
+      "id": "utt_0005",
+      "style": "natural",
+      "dur": 9.806,
+      "wpm": 97.9,
+      "text": "Apakah kalian pernah mengamati bagaimana ritme keseharian yang berubah begitu cepat drastis dalam hitungan tahun saja?"
+    },
+    {
+      "id": "utt_0006",
+      "style": "natural",
+      "dur": 6.488,
+      "wpm": 111.0,
+      "text": "Menunggu di ruang tunggu, menempuh perjalanan, atau sekedar duduk di sore hari."
+    },
+    {
+      "id": "utt_0007",
+      "style": "natural",
+      "dur": 5.184,
+      "wpm": 104.2,
+      "text": "Itu selalu menyisakan ruang kosong bagi pikiran untuk bernafas."
+    },
+    {
+      "id": "utt_0008",
+      "style": "natural",
+      "dur": 4.46,
+      "wpm": 107.6,
+      "text": "Kini, ruang kosong itu hampir tidak sepenuhnya hilang."
+    },
+    {
+      "id": "utt_0009",
+      "style": "natural",
+      "dur": 3.548,
+      "wpm": 118.4,
+      "text": "Kini, ruang kosong itu hampir sepenuhnya hilang."
+    },
+    {
+      "id": "utt_0010",
+      "style": "natural",
+      "dur": 7.198,
+      "wpm": 100.0,
+      "text": "Setiap celah waktu, lima atau sepuluh detik, segera terisi oleh informasi baru."
+    }
+  ],
+  "rejected_samples": [
+    {
+      "source": "bagian1.flac",
+      "style": "natural",
+      "reason": "wpm_57.0",
+      "dur": 10.53,
+      "text": "Dulu, jeda di antara dua aktivitas adalah hal yang biasa."
+    },
+    {
+      "source": "bagian1.flac",
+      "style": "natural",
+      "reason": "wpm_44.8",
+      "dur": 12.05,
+      "text": "Mengapa hal ini bisa terjadi? Karena setiap kali perhatian"
+    },
+    {
+      "source": "bagian1.flac",
+      "style": "natural",
+      "reason": "duration_0.24s",
+      "dur": 0.24,
+      "text": "Terima kasih telah menonton!"
+    },
+    {
+      "source": "bagian2.flac",
+      "style": "tenang",
+      "reason": "wpm_50.0",
+      "dur": 10.79,
+      "text": "Namun, pada titik inilah sebagian besar orang mulai ragu"
+    },
+    {
+      "source": "bagian3.flac",
+      "style": "tegas",
+      "reason": "duration_0.42s",
+      "dur": 0.42,
+      "text": "Terima kasih telah menonton!"
+    },
+    {
+      "source": "bagian5.flac",
+      "style": "natural",
+      "reason": "wpm_59.6",
+      "dur": 8.05,
+      "text": "Itu lebih efektif dibandingkan daripada mengandalkan tekat semata"
+    },
+    {
+      "source": "suarabeng-bonus.flac",
+      "style": "natural",
+      "reason": "duration_1.52s",
+      "dur": 1.52,
+      "text": "biaya spesial pun"
+    },
+    {
+      "source": "suarabeng-natual.flac",
+      "style": "natural",
+      "reason": "duration_3.10s",
+      "dur": 3.1,
+      "text": "sebenarnya tadi kita menyelesaikan apa saja ya?"
+    }
+  ]
+}

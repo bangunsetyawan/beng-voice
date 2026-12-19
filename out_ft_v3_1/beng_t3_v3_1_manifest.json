@@ -1,0 +1,16 @@
+{
+  "model_name": "beng_t3_v3_1",
+  "version": "3.1.0",
+  "parent_model": "beng_t3_v3.safetensors",
+  "surgery_mode": "frozen_backbone_etaling_rows_only",
+  "model_path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v3_1.safetensors",
+  "model_bytes": 1064847864,
+  "winner_role": "candB_from_pretrained_etaling",
+  "winner_best_epoch": 1,
+  "val_speech_etaling_gain_vs_v3": 0.00501,
+  "l2_ea_vs_v3_e": 0.774979,
+  "non_etaling_val_speech_abs_delta": 0.0,
+  "tournament_score": 0.8841,
+  "recommended_preset": "narator_hidup_v31",
+  "created_utc": "2026-12-19T05:03:55.629869+00:00"
+}

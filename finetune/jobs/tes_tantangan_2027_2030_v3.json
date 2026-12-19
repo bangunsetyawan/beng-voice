@@ -1,0 +1,25 @@
+{
+  "job_name": "tes_tantangan_2027_2030_v3",
+  "version": "v3.0",
+  "model_path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v3.safetensors",
+  "preset": "narator_utama_v3",
+  "output_basename": "tes_tantangan_2027_2030_v3",
+  "run_calibration": false,
+  "sections": [
+    "Memasuki tahun 2027 hingga 2030, aturan main hidup kita sedang berubah cepat. Banyak orang masih berharap ekonomi bakal kembali tenang seperti beberapa tahun lalu. Padahal, kalau kita melihat data global hari ini, ketidakpastian bukan lagi fase sementara. Itu sudah menjadi kondisi normal yang baru.",
+    "Di tingkat global, perlambatan ekonomi negara besar, konflik dagang, dan biaya energi yang naik turun terus menekan rantai pasok dunia. Dampaknya langsung terasa di Indonesia. Harga kebutuhan pokok merangkak naik pelan-pelan, sementara pertumbuhan penghasilan kelas menengah justru berjalan di tempat. Biaya hidup makin ketat, sedangkan ruang untuk kesalahan finansial makin sempit.",
+    "Di saat yang sama, gelombang otomatisasi dan AI mulai merombak dunia kerja secara nyata. Perusahaan kini menuntut efisiensi habis-habisan! Pekerjaan rutin yang berulang-ulang perlahan tergeser oleh sistem digital. Jadi, pertanyaannya sederhana: [jeda:0.35] apakah ijazah lama masih cukup untuk mengamankan masa depan? [jeda:0.65] Jawabannya jelas, [jeda:0.25] tidak lagi! Nilai seseorang di 2030 nanti ditentukan oleh seberapa cepat ia beradaptasi, menguasai teknologi, dan memecahkan masalah yang konkret.",
+    "Tantangan ke depan memang berat, tapi bukan berarti peluang ikut tertutup. Mereka yang berhenti mengeluh, mulai membangun keahlian baru, dan memanfaatkan ekosistem digital secara cerdas justru akan melesat lebih jauh. Karena di tengah ekonomi yang bergerak liar, yang bertahan bukanlah yang paling kuat, [jeda:0.25] melainkan yang paling siap berubah."
+  ],
+  "audition": {
+    "output_basename": "audisi_v3_utama_vs_p2",
+    "presets": [
+      "narator_utama_v3",
+      "narator_santun_tegas"
+    ],
+    "sections": [
+      "Memasuki tahun 2027 hingga 2030, gelombang otomatisasi dan AI mulai merombak dunia kerja secara nyata. Pekerjaan rutin yang berulang-ulang perlahan tergeser, sementara tuntutan efisiensi terus meningkat!",
+      "Jadi, pertanyaannya sederhana: [jeda:0.35] apakah keahlian lama masih cukup untuk bertahan? [jeda:0.65] Tantangan ke depan memang berat, tapi mereka yang siap berubah akan melesat lebih jauh."
+    ]
+  }
+}

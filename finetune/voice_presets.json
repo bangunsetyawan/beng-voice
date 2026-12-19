@@ -1,0 +1,51 @@
+{
+  "model": "beng_t3_v1.safetensors",
+  "drive_model_path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v1.safetensors",
+  "lufs_target": -14,
+  "presets": {
+    "tenang_pelan": {
+      "label": "Tenang & Reflektif",
+      "ref": "bank/ref-tenang.wav",
+      "exaggeration": 0.35,
+      "cfg_weight": 0.35,
+      "temperature": 0.72,
+      "speed": 0.94,
+      "pitch_semitone": -0.5,
+      "pause_sentence_sec": 0.55,
+      "pause_paragraph_sec": 0.95
+    },
+    "narator_standar": {
+      "label": "Narator Video Esai (Standar)",
+      "ref": "bank/ref-narator.wav",
+      "exaggeration": 0.50,
+      "cfg_weight": 0.50,
+      "temperature": 0.76,
+      "speed": 1.00,
+      "pitch_semitone": 0.0,
+      "pause_sentence_sec": 0.42,
+      "pause_paragraph_sec": 0.80
+    },
+    "tegas_berenergi": {
+      "label": "Tegas & Penekanan Kuat",
+      "ref": "bank/ref-tegas.wav",
+      "exaggeration": 0.75,
+      "cfg_weight": 0.62,
+      "temperature": 0.78,
+      "speed": 1.04,
+      "pitch_semitone": 0.5,
+      "pause_sentence_sec": 0.35,
+      "pause_paragraph_sec": 0.70
+    },
+    "short_tiktok_padat": {
+      "label": "Shorts / Reels / TikTok Padat",
+      "ref": "bank/ref-tegas.wav",
+      "exaggeration": 0.70,
+      "cfg_weight": 0.65,
+      "temperature": 0.78,
+      "speed": 1.10,
+      "pitch_semitone": 0.5,
+      "pause_sentence_sec": 0.22,
+      "pause_paragraph_sec": 0.45
+    }
+  }
+}

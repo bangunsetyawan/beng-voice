@@ -1,0 +1,269 @@
+{
+  "elapsed_sec": 196.65,
+  "rubberband_available": true,
+  "custom_text": "Pada akhirnya, kecepatan hanyalah sebuah alat. Yang jauh lebih menentukan adalah ketenangan untuk memilih arah yang tepat.",
+  "zero_shot_segments": [
+    {
+      "index": 1,
+      "style": "narator",
+      "text": "Pernah enggak ya, kita merasa hari berjalan terlalu cepat, padahal sebenarnya perhatian kitalah yang terus terpecah sejak pagi?",
+      "wav_file": "zs_seg_01_narator.wav",
+      "duration_sec": 9.48,
+      "asr_text": "Pernah enggak ya, kita merasa hari berjalan terlalu cepat, padahal sebenarnya perhatian kitalah yang terus terpecah sejak pagi.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 113.9,
+      "pitch": {
+        "duration_sec": 9.48,
+        "p10_hz": 104.71,
+        "p50_hz": 117.94,
+        "p90_hz": 133.38,
+        "range_semitone": 4.19
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": false
+    },
+    {
+      "index": 2,
+      "style": "tenang",
+      "text": "Ketika ritme diturunkan sejenak, pikiran yang tadinya penuh mulai menemukan celah untuk melihat persoalan secara jauh lebih jernih.",
+      "wav_file": "zs_seg_02_tenang.wav",
+      "duration_sec": 9.16,
+      "asr_text": "Ketika ritmo diturunkan sejenak, pikiran yang tadinya penuh mulai menemukan celah untuk melihat persoalan secara jauh lebih cernih.",
+      "char_similarity": 0.9845,
+      "word_similarity": 0.8889,
+      "wpm": 117.9,
+      "pitch": {
+        "duration_sec": 9.16,
+        "p10_hz": 105.31,
+        "p50_hz": 112.61,
+        "p90_hz": 123.23,
+        "range_semitone": 2.72
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": false
+    },
+    {
+      "index": 3,
+      "style": "tegas",
+      "text": "Faktanya, tidak sesederhana itu! Rencana sehebat apa pun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari!",
+      "wav_file": "zs_seg_03_tegas.wav",
+      "duration_sec": 9.12,
+      "asr_text": "Faktanya, tidak sederhana itu, rencana sehebat apapun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari.",
+      "char_similarity": 0.9881,
+      "word_similarity": 0.85,
+      "wpm": 131.6,
+      "pitch": {
+        "duration_sec": 9.12,
+        "p10_hz": 106.91,
+        "p50_hz": 128.61,
+        "p90_hz": 154.9,
+        "range_semitone": 6.42
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    },
+    {
+      "index": 4,
+      "style": "natural",
+      "text": "Di sisi lain, kebiasaan kecil yang dijaga terus-menerus, meskipun terlihat sepele di awal, perlahan membentuk hasil yang bertahan jauh lebih lama.",
+      "wav_file": "zs_seg_04_natural.wav",
+      "duration_sec": 9.84,
+      "asr_text": "Di sisi lain, kebiasaan kecil yang dijaga terus menerus, meskipun terlihat seperti di awal, perlahan membentuk hasil yang bertahan jauh lebih lama.",
+      "char_similarity": 0.9825,
+      "word_similarity": 0.9545,
+      "wpm": 134.1,
+      "pitch": {
+        "duration_sec": 9.84,
+        "p10_hz": 97.92,
+        "p50_hz": 118.62,
+        "p90_hz": 152.95,
+        "range_semitone": 7.72
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    }
+  ],
+  "finetuned_segments": [
+    {
+      "index": 1,
+      "style": "narator",
+      "text": "Pernah enggak ya, kita merasa hari berjalan terlalu cepat, padahal sebenarnya perhatian kitalah yang terus terpecah sejak pagi?",
+      "wav_file": "ft_seg_01_narator.wav",
+      "duration_sec": 8.48,
+      "asr_text": "Pernah hingga ya? Kita merasa hari berjalan terlalu cepat, padahal sebenarnya perhatian kitalah yang terus terpecah sejak pagi.",
+      "char_similarity": 0.9839,
+      "word_similarity": 0.9444,
+      "wpm": 127.4,
+      "pitch": {
+        "duration_sec": 8.48,
+        "p10_hz": 103.86,
+        "p50_hz": 113.92,
+        "p90_hz": 132.0,
+        "range_semitone": 4.15
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": false
+    },
+    {
+      "index": 2,
+      "style": "tenang",
+      "text": "Ketika ritme diturunkan sejenak, pikiran yang tadinya penuh mulai menemukan celah untuk melihat persoalan secara jauh lebih jernih.",
+      "wav_file": "ft_seg_02_tenang.wav",
+      "duration_sec": 9.08,
+      "asr_text": "Ketika ritme diturunkan sejenak, pikiran yang tadinya penuh mulai menemukan celah untuk melihat persoalan secara jauh lebih jernih.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 118.9,
+      "pitch": {
+        "duration_sec": 9.08,
+        "p10_hz": 98.03,
+        "p50_hz": 106.91,
+        "p90_hz": 129.36,
+        "range_semitone": 4.8
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": false
+    },
+    {
+      "index": 3,
+      "style": "tegas",
+      "text": "Faktanya, tidak sesederhana itu! Rencana sehebat apa pun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari!",
+      "wav_file": "ft_seg_03_tegas.wav",
+      "duration_sec": 9.28,
+      "asr_text": "Faktanya, tidak sesederhana itu, rencana sehebat apapun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari.",
+      "char_similarity": 0.9961,
+      "word_similarity": 0.9,
+      "wpm": 129.3,
+      "pitch": {
+        "duration_sec": 9.28,
+        "p10_hz": 106.91,
+        "p50_hz": 121.39,
+        "p90_hz": 154.72,
+        "range_semitone": 6.4
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    },
+    {
+      "index": 4,
+      "style": "natural",
+      "text": "Di sisi lain, kebiasaan kecil yang dijaga terus-menerus, meskipun terlihat sepele di awal, perlahan membentuk hasil yang bertahan jauh lebih lama.",
+      "wav_file": "ft_seg_04_natural.wav",
+      "duration_sec": 9.36,
+      "asr_text": "Di sisi lain, kebiasaan kecil yang dijaga terus menerus meskipun terlihat sepelet di awal, perlahan membentuk hasil yang bertahan jauh lebih lama.",
+      "char_similarity": 0.9965,
+      "word_similarity": 0.9545,
+      "wpm": 141.0,
+      "pitch": {
+        "duration_sec": 9.36,
+        "p10_hz": 104.53,
+        "p50_hz": 118.62,
+        "p90_hz": 157.25,
+        "range_semitone": 7.07
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    }
+  ],
+  "custom_presets": [
+    {
+      "name": "tenang_pelan",
+      "speed": 0.94,
+      "pitch_st": -0.5,
+      "exaggeration": 0.35,
+      "cfg_weight": 0.35,
+      "dsp_used": "rubberband(rubberband=pitch=0.97153:tempo=0.9400:formant=preserved)",
+      "wav_file": "custom_01_tenang_pelan.wav",
+      "duration_sec": 8.77,
+      "asr_text": "Pada akhirnya, kecepatan hanyalah sebuah alat yang jauh lebih menentukan adalah ketenangan untuk memilih arah yang tepat.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 116.3,
+      "pitch": {
+        "duration_sec": 8.77,
+        "p10_hz": 97.25,
+        "p50_hz": 104.47,
+        "p90_hz": 127.43,
+        "range_semitone": 4.68
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": false
+    },
+    {
+      "name": "narator_standar",
+      "speed": 1.0,
+      "pitch_st": 0.0,
+      "exaggeration": 0.5,
+      "cfg_weight": 0.5,
+      "dsp_used": "identity",
+      "wav_file": "custom_02_narator_standar.wav",
+      "duration_sec": 8.52,
+      "asr_text": "Pada akhirnya, kecepatan hanyalah sebuah alat yang jauh lebih menentukan adalah ketenangan untuk memilih arah yang tepat.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 119.7,
+      "pitch": {
+        "duration_sec": 8.52,
+        "p10_hz": 103.27,
+        "p50_hz": 113.26,
+        "p90_hz": 139.45,
+        "range_semitone": 5.2
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    },
+    {
+      "name": "tegas_berenergi",
+      "speed": 1.04,
+      "pitch_st": 0.5,
+      "exaggeration": 0.75,
+      "cfg_weight": 0.62,
+      "dsp_used": "rubberband(rubberband=pitch=1.02930:tempo=1.0400:formant=preserved)",
+      "wav_file": "custom_03_tegas_berenergi.wav",
+      "duration_sec": 7.54,
+      "asr_text": "Pada akhirnya, kecepatan hanyalah sebuah alat, yang jauh lebih menentukan adalah ketenangan untuk memilih arah yang tepat.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 135.3,
+      "pitch": {
+        "duration_sec": 7.54,
+        "p10_hz": 108.15,
+        "p50_hz": 127.87,
+        "p90_hz": 160.18,
+        "range_semitone": 6.8
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    },
+    {
+      "name": "short_tiktok_padat",
+      "speed": 1.1,
+      "pitch_st": 0.5,
+      "exaggeration": 0.7,
+      "cfg_weight": 0.65,
+      "dsp_used": "rubberband(rubberband=pitch=1.02930:tempo=1.1000:formant=preserved)",
+      "wav_file": "custom_04_short_tiktok_padat.wav",
+      "duration_sec": 7.16,
+      "asr_text": "Pada akhirnya, kecepatan hanyalah sebuah alat yang jauh lebih menentukan adalah ketenangan untuk memilih arah yang tepat.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 142.5,
+      "pitch": {
+        "duration_sec": 7.16,
+        "p10_hz": 110.68,
+        "p50_hz": 122.1,
+        "p90_hz": 145.87,
+        "range_semitone": 4.78
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": false
+    }
+  ],
+  "outputs": [
+    "ab_zeroshot_64k.mp3",
+    "ab_finetuned_64k.mp3",
+    "ab_perbandingan_langsung_64k.mp3",
+    "custom_kontrol_demo_64k.mp3"
+  ]
+}

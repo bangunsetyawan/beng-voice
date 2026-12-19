@@ -1,0 +1,960 @@
+"""Orkestrasi job render beng-voice: Colab T4 -> render v3.1 -> unduh -> stop Colab -> mastering lokal.
+
+Hanya pakai stdlib + colab-cli + ffmpeg lokal. Tidak pernah mengunduh .safetensors.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import os
+import queue
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+import zipfile
+from pathlib import Path
+from typing import Any
+
+BASE = Path(__file__).resolve().parent.parent
+FT = BASE / "finetune"
+WEBUI = BASE / "webui"
+JOBS_DIR = WEBUI / "jobs"
+REMOTE_DIR = WEBUI / "remote"
+OUT_DIR = BASE / "out_ui"
+BANK_DIR = BASE / "bank"
+BACKUP_DIR = FT / "_backup_webui"
+
+PRESETS_PATH = FT / "voice_presets_v2.json"
+LEXICON_PATH = FT / "pronunciation_lexicon.json"
+ETALING_PATH = FT / "etaling_lexicon.json"
+
+sys.path.insert(0, str(FT))
+import master_audio  # noqa: E402  (stdlib + ffmpeg)
+import text_normalizer as tn  # noqa: E402  (stdlib)
+
+COLAB_BIN = shutil.which("colab") or str(Path.home() / ".local" / "bin" / "colab.exe")
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+# Path model di Drive (read-only; file ini TIDAK pernah diunduh / ditimpa).
+MODELS = {
+    "v3_1": "/content/drive/MyDrive/beng-voice/models/beng_t3_v3_1.safetensors",
+    "v3": "/content/drive/MyDrive/beng-voice/models/beng_t3_v3.safetensors",
+    "v2": "/content/drive/MyDrive/beng-voice/models/beng_t3_v2.safetensors",
+}
+DEFAULT_MODEL = "v3_1"
+DEFAULT_PRESET = "narator_hidup_v31"
+DEFAULT_MASTER = "master_dokumenter_dinamis"
+
+# Sama persis dengan infer_v2.py
+STYLE_TO_PRESET = {"pelan": "tenang_pelan", "tenang": "tenang_pelan", "narator": "narator_standar", "tegas": "tegas_berenergi"}
+
+PARAM_LIMITS = {
+    "exaggeration": (0.20, 0.95),
+    "cfg_weight": (0.20, 0.90),
+    "temperature": (0.40, 1.00),
+    "speed": (0.80, 1.20),
+    "pitch_semitone": (-3.0, 3.0),
+    "pause_clause_sec": (0.0, 3.0),
+    "pause_colon_sec": (0.0, 3.0),
+    "pause_sentence_sec": (0.0, 3.0),
+    "pause_exclamation_sec": (0.0, 3.0),
+    "pause_question_sec": (0.0, 3.0),
+    "pause_paragraph_sec": (0.0, 4.0),
+}
+BOOST_LIMITS = (0.0, 0.30)
+MAX_TEXT_CHARS = 8000
+
+STEPS = [
+    ("persiapan", "Persiapan naskah & paket"),
+    ("nyalakan_colab", "Nyalakan Colab T4"),
+    ("unggah", "Unggah paket ke VM"),
+    ("mount_drive", "Mount Google Drive"),
+    ("render", "Render suara v3.1"),
+    ("unduh", "Unduh hasil"),
+    ("matikan_colab", "Matikan Colab (0.00/hr)"),
+    ("mastering", "Mastering lokal FFmpeg"),
+]
+
+REMOTE_BUNDLE = "/content/bv_bundle.zip"
+REMOTE_OUT = "/content/out_infer_v2"
+
+
+# ----------------------------------------------------------------------------- utilitas
+
+
+def now_iso() -> str:
+    return _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def load_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def backup_file(path: Path) -> Path:
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    dst = BACKUP_DIR / f"{path.stem}_{stamp}{path.suffix}"
+    shutil.copy2(path, dst)
+    return dst
+
+
+def slugify(text: str, default: str = "narasi") -> str:
+    s = re.sub(r"[^a-z0-9_-]+", "_", (text or "").strip().lower()).strip("_-")
+    return (s or default)[:48]
+
+
+def clamp(v: Any, lo: float, hi: float) -> float:
+    return max(lo, min(hi, float(v)))
+
+
+def split_sections(text: str) -> list[str]:
+    return [p.strip() for p in re.split(r"\n\s*\n+", (text or "").strip()) if p.strip()]
+
+
+def colab_env() -> dict:
+    env = os.environ.copy()
+    env.update({
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONUTF8": "1",
+        "PYTHONUNBUFFERED": "1",
+        "COLUMNS": "2000",
+        "NO_COLOR": "1",
+        "TERM": "dumb",
+    })
+    return env
+
+
+def run_colab(args: list[str], timeout: float = 180, cancel_event: threading.Event | None = None) -> tuple[int, str]:
+    try:
+        if cancel_event is None:
+            p = subprocess.run(
+                [COLAB_BIN, *args],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                env=colab_env(),
+                stdin=subprocess.DEVNULL,
+                creationflags=CREATE_NO_WINDOW,
+            )
+            return p.returncode, ((p.stdout or "") + (p.stderr or "")).strip()
+
+        proc = subprocess.Popen(
+            [COLAB_BIN, *args],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=colab_env(),
+            stdin=subprocess.DEVNULL,
+            creationflags=CREATE_NO_WINDOW,
+        )
+        chunks: list[str] = []
+
+        def _drain() -> None:
+            assert proc.stdout is not None
+            for ln in proc.stdout:
+                chunks.append(ln)
+
+        t = threading.Thread(target=_drain, daemon=True)
+        t.start()
+        deadline = time.time() + timeout
+        while True:
+            if cancel_event.is_set():
+                proc.kill()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
+                t.join(timeout=2)
+                raise Cancelled("Dibatalkan oleh pengguna")
+            try:
+                rc = proc.wait(timeout=0.5)
+                t.join(timeout=5)
+                return rc, "".join(chunks).strip()
+            except subprocess.TimeoutExpired:
+                if time.time() > deadline:
+                    proc.kill()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        pass
+                    t.join(timeout=2)
+                    return -9, f"TIMEOUT setelah {timeout:.0f}s"
+    except subprocess.TimeoutExpired:
+        return -9, f"TIMEOUT setelah {timeout:.0f}s"
+    except FileNotFoundError:
+        return -2, f"colab CLI tidak ditemukan: {COLAB_BIN}"
+
+
+def parse_balance(text: str) -> float | None:
+    m = re.search(r"Current balance:\s*([0-9.,]+)", text)
+    return float(m.group(1).replace(",", "")) if m else None
+
+
+def parse_rate_zero(text: str) -> bool:
+    return re.search(r"Usage rate:\s*0(?:\.0+)?\s*/hr", text) is not None
+
+
+def colab_status() -> dict:
+    rc_s, sess = run_colab(["sessions"], timeout=60)
+    rc_u, use = run_colab(["usage"], timeout=60)
+    return {
+        "sessions_text": sess,
+        "usage_text": use,
+        "no_sessions": "No active sessions found on server" in sess,
+        "rate_zero": parse_rate_zero(use),
+        "balance": parse_balance(use),
+        "checked_at": now_iso(),
+        "ok": rc_s == 0 and rc_u == 0,
+    }
+
+
+def colab_stop_all_verified(log=None, attempts: int = 4) -> dict:
+    """Wajib: colab stop --all; colab sessions; colab usage -> No active sessions & 0.00/hr."""
+    say = log or (lambda m: None)
+    res: dict[str, Any] = {}
+    for att in range(1, attempts + 1):
+        rc, out_stop = run_colab(["stop", "--all"], timeout=180)
+        say(f"$ colab stop --all (rc={rc}) {out_stop[-300:]}")
+        st = colab_status()
+        say(f"$ colab sessions -> {st['sessions_text'][-200:]}")
+        say(f"$ colab usage -> {st['usage_text'].replace(chr(10), ' | ')}")
+        res = {"attempt": att, "stop_text": out_stop, **st}
+        if st["no_sessions"] and st["rate_zero"]:
+            res["verified"] = True
+            return res
+        time.sleep(15)
+    res["verified"] = False
+    return res
+
+
+# ----------------------------------------------------------------------------- data UI
+
+
+def list_refs() -> list[str]:
+    return sorted(f"bank/{p.name}" for p in BANK_DIR.glob("ref-*.wav"))
+
+
+def init_payload() -> dict:
+    presets_cfg = load_json(PRESETS_PATH)
+    lex = load_json(LEXICON_PATH)
+    return {
+        "presets": presets_cfg.get("presets", {}),
+        "default_preset": DEFAULT_PRESET,
+        "refs": list_refs(),
+        "models": MODELS,
+        "default_model": DEFAULT_MODEL,
+        "mastering_profiles": {k: {"label": v["label"], "description": v["description"]} for k, v in master_audio.MASTERING_PROFILES.items()},
+        "default_master": DEFAULT_MASTER,
+        "punctuation_rules": lex.get("punctuation_rules", {}),
+        "param_limits": PARAM_LIMITS,
+        "boost_limits": BOOST_LIMITS,
+        "max_text_chars": MAX_TEXT_CHARS,
+    }
+
+
+def get_lexicons() -> dict:
+    lex = load_json(LEXICON_PATH)
+    et = load_json(ETALING_PATH)
+    return {
+        "word": lex.get("word_replacements", {}),
+        "phrase": lex.get("phrase_replacements", {}),
+        "etaling": et.get("exact_words", {}),
+    }
+
+
+def save_lexicon(kind: str, entries: dict) -> dict:
+    if not isinstance(entries, dict):
+        raise ValueError("entries harus objek {kata: pengganti}")
+    clean: dict[str, str] = {}
+    for k, v in entries.items():
+        k2, v2 = str(k).strip(), str(v).strip()
+        if not k2 or not v2:
+            continue
+        if len(k2) > 80 or len(v2) > 120:
+            raise ValueError(f"Entri terlalu panjang: {k2[:30]}")
+        clean[k2] = v2
+    if kind in ("word", "phrase"):
+        data = load_json(LEXICON_PATH)
+        key = "word_replacements" if kind == "word" else "phrase_replacements"
+        bk = backup_file(LEXICON_PATH)
+        data[key] = clean
+        write_json(LEXICON_PATH, data)
+    elif kind == "etaling":
+        data = load_json(ETALING_PATH)
+        lowered = {k.lower(): v for k, v in clean.items()}
+        bad = [k for k in lowered if not re.fullmatch(r"[a-z]+", k)]
+        if bad:
+            raise ValueError(f"Kunci e-taling harus huruf kecil tanpa spasi: {', '.join(bad[:5])}")
+        bk = backup_file(ETALING_PATH)
+        data["exact_words"] = lowered
+        write_json(ETALING_PATH, data)
+    else:
+        raise ValueError("kind harus word/phrase/etaling")
+    tn._ETALING_CACHE.clear()
+    return {"saved": len(clean), "backup": str(bk.relative_to(BASE))}
+
+
+def effective_preset(params: dict) -> tuple[str, dict, dict]:
+    presets_cfg = load_json(PRESETS_PATH)
+    name = params.get("preset") or DEFAULT_PRESET
+    if name not in presets_cfg["presets"]:
+        raise ValueError(f"Preset tidak dikenal: {name}")
+    eff = dict(presets_cfg["presets"][name])
+    ovr = params.get("overrides") or {}
+    for key, (lo, hi) in PARAM_LIMITS.items():
+        if key in ovr and ovr[key] is not None and ovr[key] != "":
+            eff[key] = round(clamp(ovr[key], lo, hi), 3)
+    if ovr.get("ref"):
+        if ovr["ref"] not in list_refs():
+            raise ValueError(f"Referensi tidak ada: {ovr['ref']}")
+        eff["ref"] = ovr["ref"]
+    return name, eff, presets_cfg
+
+
+def effective_boosts(params: dict) -> tuple[float, float]:
+    rules = load_json(LEXICON_PATH).get("punctuation_rules", {})
+    q = params.get("q_boost")
+    if q is None or q == "":
+        q = rules.get("exaggeration_boost_question", 0.14)
+    e = params.get("e_boost")
+    if e is None or e == "":
+        e = rules.get("exaggeration_boost_exclamation", 0.16)
+    return round(clamp(q, *BOOST_LIMITS), 3), round(clamp(e, *BOOST_LIMITS), 3)
+
+
+def write_job_lexicons(dst_dir: Path, q_boost: float, e_boost: float) -> Path:
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    lex = load_json(LEXICON_PATH)
+    lex.setdefault("punctuation_rules", {})
+    lex["punctuation_rules"]["exaggeration_boost_question"] = q_boost
+    lex["punctuation_rules"]["exaggeration_boost_exclamation"] = e_boost
+    write_json(dst_dir / "pronunciation_lexicon.json", lex)
+    shutil.copy2(ETALING_PATH, dst_dir / "etaling_lexicon.json")
+    return dst_dir / "pronunciation_lexicon.json"
+
+
+_preview_lock = threading.Lock()
+
+
+def preview(params: dict) -> dict:
+    """Pecah naskah persis seperti infer_v2.py (0 CCU) untuk dicek sebelum render."""
+    text = params.get("text") or ""
+    if len(text) > MAX_TEXT_CHARS:
+        raise ValueError(f"Naskah terlalu panjang ({len(text)} > {MAX_TEXT_CHARS} karakter)")
+    name, eff, presets_cfg = effective_preset(params)
+    q_boost, e_boost = effective_boosts(params)
+    sections = split_sections(text)
+    rows: list[dict] = []
+    total_pause = 0.0
+    total_words = 0
+    with _preview_lock:
+        tmp_lex = write_job_lexicons(WEBUI / "_tmp_preview", q_boost, e_boost)
+        tn._ETALING_CACHE.clear()
+        for s_idx, sec in enumerate(sections):
+            chunks = tn.split_script_chunks(sec, str(tmp_lex))
+            for c_idx, ch in enumerate(chunks):
+                last_sec = s_idx == len(sections) - 1
+                last_chunk = c_idx == len(chunks) - 1
+                active = eff
+                style = ch.get("style_override")
+                if style and STYLE_TO_PRESET.get(style) in presets_cfg["presets"]:
+                    active = presets_cfg["presets"][STYLE_TO_PRESET[style]]
+                punct = ch.get("punct_type", "period")
+                exag = min(0.95, max(0.20, float(active["exaggeration"]) + float(ch["exag_delta"]) + (0.03 if punct == "clause" else 0.0)))
+                ep = ch.get("explicit_pause_sec")
+                if last_sec and last_chunk:
+                    pause = 0.0
+                elif ep is not None:
+                    pause = float(ep)
+                elif last_chunk:
+                    pause = float(active.get("pause_paragraph_sec", 0.88))
+                else:
+                    pause = float(active.get({
+                        "question": "pause_question_sec",
+                        "exclamation": "pause_exclamation_sec",
+                        "colon": "pause_colon_sec",
+                        "paragraph": "pause_paragraph_sec",
+                        "clause": "pause_clause_sec",
+                    }.get(punct, "pause_sentence_sec"), 0.46))
+                total_pause += pause
+                total_words += len(ch["tts_text"].split())
+                rows.append({
+                    "section": s_idx + 1,
+                    "chunk": c_idx + 1,
+                    "tts_text": ch["tts_text"],
+                    "punct_type": punct,
+                    "style_override": style,
+                    "exaggeration": round(exag, 3),
+                    "pause_after_sec": round(pause, 3),
+                    "ref": active.get("ref"),
+                })
+    # Perkiraan kasar: render v3.1 'narator_hidup_v31' terukur ~97 WPM pada speed 0.98 (sudah termasuk jeda).
+    est_wpm = 99.0 * float(eff.get("speed", 1.0))
+    est_sec = (total_words / est_wpm) * 60.0 if est_wpm else 0.0
+    return {
+        "preset": name,
+        "effective_preset": eff,
+        "q_boost": q_boost,
+        "e_boost": e_boost,
+        "sections": len(sections),
+        "chunks": rows,
+        "total_words": total_words,
+        "total_pause_sec": round(total_pause, 2),
+        "estimated_duration_sec": round(est_sec, 1),
+    }
+
+
+def save_preset(name: str, label: str, params: dict) -> dict:
+    name = slugify(name, "")
+    if not name:
+        raise ValueError("Nama preset kosong")
+    presets_cfg = load_json(PRESETS_PATH)
+    existing = presets_cfg["presets"].get(name)
+    if existing and not existing.get("_webui"):
+        raise ValueError(f"Preset '{name}' sudah ada dan bukan buatan Web UI; pakai nama lain.")
+    _, eff, _ = effective_preset(params)
+    eff = {k: v for k, v in eff.items() if not k.startswith("_")}
+    eff["label"] = (label or name).strip()[:80]
+    eff["_webui"] = True
+    eff["_created"] = now_iso()
+    bk = backup_file(PRESETS_PATH)
+    presets_cfg["presets"][name] = eff
+    write_json(PRESETS_PATH, presets_cfg)
+    return {"saved": name, "backup": str(bk.relative_to(BASE))}
+
+
+# ----------------------------------------------------------------------------- job
+
+
+class Cancelled(Exception):
+    pass
+
+
+class Job:
+    def __init__(self, params: dict, dry_run: bool):
+        stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+        self.basename = slugify(params.get("basename") or "narasi")
+        self.id = f"{stamp}_{self.basename}"
+        self.params = params
+        self.dry_run = dry_run
+        self.dir = JOBS_DIR / self.id
+        self.out_dir = OUT_DIR / self.id
+        self.session = f"bvui{stamp[-6:]}"
+        self.status = "queued"
+        self.steps = {k: "pending" for k, _ in STEPS}
+        self.step_notes: dict[str, str] = {}
+        self.logs: list[str] = []
+        self.oauth_url: str | None = None
+        self.oauth_event = threading.Event()
+        self.cancel_event = threading.Event()
+        self.outputs: dict[str, str] = {}
+        self.metrics: dict[str, Any] = {}
+        self.render_info: dict[str, Any] = {}
+        self.shutdown: dict[str, Any] = {}
+        self.ccu_before: float | None = None
+        self.ccu_after: float | None = None
+        self.error: str | None = None
+        self.started_at = now_iso()
+        self.t0 = time.time()
+        self.finished_at: str | None = None
+        self.total_chunks = 0
+        self.colab_touched = False
+        self._lock = threading.Lock()
+        self.dir.mkdir(parents=True, exist_ok=True)
+
+    # -- state
+    def log(self, msg: str) -> None:
+        line = f"[{_dt.datetime.now().strftime('%H:%M:%S')}] {msg}"
+        with self._lock:
+            self.logs.append(line)
+            if len(self.logs) > 600:
+                self.logs = self.logs[-600:]
+        try:
+            with open(self.dir / "runner.log", "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        except OSError:
+            pass
+
+    def set_step(self, key: str, state: str, note: str | None = None) -> None:
+        self.steps[key] = state
+        if note is not None:
+            self.step_notes[key] = note
+        self.save()
+
+    def check_cancel(self) -> None:
+        if self.cancel_event.is_set():
+            raise Cancelled("Dibatalkan oleh pengguna")
+
+    def to_dict(self, full_logs: bool = False) -> dict:
+        with self._lock:
+            logs = list(self.logs if full_logs else self.logs[-120:])
+        return {
+            "id": self.id,
+            "basename": self.basename,
+            "dry_run": self.dry_run,
+            "session": self.session,
+            "status": self.status,
+            "steps": [{"key": k, "label": lbl, "state": self.steps[k], "note": self.step_notes.get(k, "")} for k, lbl in STEPS],
+            "oauth_url": self.oauth_url,
+            "outputs": self.outputs,
+            "metrics": self.metrics,
+            "render_info": self.render_info,
+            "shutdown": {k: v for k, v in self.shutdown.items() if k not in ("stop_text",)},
+            "ccu_before": self.ccu_before,
+            "ccu_after": self.ccu_after,
+            "ccu_used": round(self.ccu_before - self.ccu_after, 2) if (self.ccu_before is not None and self.ccu_after is not None) else None,
+            "error": self.error,
+            "started_at": self.started_at,
+            "finished_at": self.finished_at,
+            "elapsed_sec": round(time.time() - self.t0, 1) if not self.finished_at else self.metrics.get("wall_sec"),
+            "total_chunks": self.total_chunks,
+            "params": self.params,
+            "logs": logs,
+        }
+
+    def save(self) -> None:
+        try:
+            write_json(self.dir / "state.json", self.to_dict(full_logs=True))
+        except OSError:
+            pass
+
+    # -- colab helpers
+    def colab(self, args: list[str], timeout: float = 180, retries: int = 1, quiet: bool = False) -> str:
+        last = ""
+        for att in range(1, retries + 1):
+            self.check_cancel()
+            rc, out = run_colab(args, timeout=timeout, cancel_event=self.cancel_event)
+            if not quiet or rc != 0:
+                self.log(f"$ colab {' '.join(args)} -> rc={rc}" + (f"\n{out[-1200:]}" if out else ""))
+            if rc == 0:
+                return out
+            last = out
+            if att < retries:
+                time.sleep(5)
+        raise RuntimeError(f"colab {' '.join(args[:2])} gagal: {last[-400:]}")
+
+    def exec_file(self, path: Path, timeout: float = 90, retries: int = 3, quiet: bool = False) -> str:
+        return self.colab(["exec", "-s", self.session, "-f", str(path), "--timeout", str(int(timeout))], timeout=timeout + 60, retries=retries, quiet=quiet)
+
+    # -- pipeline
+    def run(self) -> None:
+        self.status = "running"
+        self.save()
+        try:
+            self._prepare()
+            if self.dry_run:
+                self._dry_run_body()
+            else:
+                self._real_body()
+            self._mastering()
+            self.status = "done"
+        except Cancelled as exc:
+            self.status = "cancelled"
+            self.error = str(exc)
+            self.log(f"DIBATALKAN: {exc}")
+        except Exception as exc:  # noqa: BLE001
+            self.status = "failed"
+            self.error = str(exc)
+            self.log(f"GAGAL: {exc}\n{traceback.format_exc()[-1500:]}")
+        finally:
+            for k, _ in STEPS:
+                if self.steps[k] in ("running", "waiting"):
+                    self.steps[k] = "failed" if self.status == "failed" else "skipped"
+            if self.colab_touched and not self.shutdown:
+                # Jaring pengaman: apa pun yang terjadi, Colab wajib mati.
+                self._shutdown_colab()
+            self.metrics["wall_sec"] = round(time.time() - self.t0, 1)
+            self.finished_at = now_iso()
+            self.log(f"JOB {self.status.upper()} dalam {self.metrics['wall_sec']}s")
+            self.save()
+
+    def _prepare(self) -> None:
+        self.set_step("persiapan", "running")
+        p = self.params
+        text = p.get("text") or ""
+        sections = split_sections(text)
+        if not sections:
+            raise ValueError("Naskah kosong")
+        if len(text) > MAX_TEXT_CHARS:
+            raise ValueError(f"Naskah terlalu panjang ({len(text)} > {MAX_TEXT_CHARS})")
+        model_key = p.get("model") or DEFAULT_MODEL
+        if model_key not in MODELS:
+            raise ValueError(f"Model tidak dikenal: {model_key}")
+        master = p.get("mastering") or DEFAULT_MASTER
+        if master != "none" and master not in master_audio.MASTERING_PROFILES:
+            raise ValueError(f"Profil mastering tidak dikenal: {master}")
+
+        name, eff, presets_cfg = effective_preset(p)
+        q_boost, e_boost = effective_boosts(p)
+        pv = preview(p)
+        self.total_chunks = len(pv["chunks"])
+
+        bundle_dir = self.dir / "bundle"
+        if bundle_dir.exists():
+            shutil.rmtree(bundle_dir)
+        bundle_dir.mkdir(parents=True)
+        presets_cfg["presets"][name] = eff  # override hanya di salinan job
+        write_json(bundle_dir / "voice_presets_v2.json", presets_cfg)
+        write_job_lexicons(bundle_dir, q_boost, e_boost)
+        job = {
+            "job_name": self.basename,
+            "version": f"v3.1-webui ({model_key})",
+            "model_path": MODELS[model_key],
+            "preset": name,
+            "output_basename": self.basename,
+            "run_calibration": False,
+            "sections": sections,
+        }
+        write_json(bundle_dir / "infer_job.json", job)
+        for fn in ("infer_v2.py", "infer_pipeline_v2.py", "text_normalizer.py"):
+            shutil.copy2(FT / fn, bundle_dir / fn)
+
+        zip_path = self.dir / "bv_bundle.zip"
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            for f in sorted(bundle_dir.iterdir()):
+                zf.write(f, f.name)
+            for ref in list_refs():
+                zf.write(BASE / ref, f"refs/{Path(ref).name}")
+        self.bundle_zip = zip_path
+        self.render_info.update({
+            "preset": name,
+            "effective_preset": eff,
+            "q_boost": q_boost,
+            "e_boost": e_boost,
+            "model": MODELS[model_key],
+            "sections": len(sections),
+            "chunks": self.total_chunks,
+            "words": pv["total_words"],
+            "estimated_duration_sec": pv["estimated_duration_sec"],
+            "mastering": master,
+        })
+        self.log(f"Paket siap: {zip_path.name} ({zip_path.stat().st_size} B), {len(sections)} bagian / {self.total_chunks} chunk, preset={name}, model={model_key}")
+        self.set_step("persiapan", "done", f"{self.total_chunks} chunk, ~{pv['estimated_duration_sec']}s")
+
+    # -- uji kering
+    def _dry_run_body(self) -> None:
+        st = colab_status()
+        self.ccu_before = st["balance"]
+        self.log(f"[DRY] colab usage -> saldo {st['balance']} | sesi kosong={st['no_sessions']}")
+        for key in ("nyalakan_colab", "unggah"):
+            self.set_step(key, "running")
+            time.sleep(1.0)
+            self.check_cancel()
+            self.set_step(key, "done", "simulasi (tanpa Colab)")
+        self.set_step("mount_drive", "running")
+        if self.params.get("simulate_oauth", True):
+            self.oauth_url = "https://accounts.google.com/o/oauth2/auth?DRY_RUN_SIMULASI=1&client_id=contoh-tidak-dipakai"
+            self.status = "need_oauth"
+            self.set_step("mount_drive", "waiting", "menunggu tombol 'Sudah izin'")
+            self.log("[DRY] Simulasi permintaan OAuth Drive. Tekan 'Sudah izin, lanjutkan'.")
+            deadline = time.time() + 600
+            while not self.oauth_event.wait(1.0):
+                self.check_cancel()
+                if time.time() > deadline:
+                    raise RuntimeError("Simulasi OAuth habis waktu")
+            self.status = "running"
+            self.oauth_url = None
+        self.set_step("mount_drive", "done", "simulasi")
+        self.set_step("render", "running")
+        src = BASE / "out_test" / "tes_v3_1_narator_hidup_128k.mp3"
+        for i in range(1, 4):
+            self.check_cancel()
+            self.render_info["chunks_done"] = min(self.total_chunks, i * max(1, self.total_chunks // 3))
+            self.save()
+            time.sleep(1.0)
+        self.set_step("render", "done", f"simulasi: pakai {src.name}")
+        self.set_step("unduh", "running")
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        raw_mp3 = self.out_dir / f"{self.basename}_raw_128k.mp3"
+        shutil.copy2(src, raw_mp3)
+        self.outputs["raw_mp3"] = raw_mp3.name
+        self.master_src = raw_mp3
+        self.set_step("unduh", "done", "salin sampel lokal")
+        self.set_step("matikan_colab", "running")
+        st2 = colab_status()
+        self.shutdown = {**st2, "verified": st2["no_sessions"] and st2["rate_zero"], "dry_run": True}
+        self.ccu_after = st2["balance"]
+        self.set_step("matikan_colab", "done" if self.shutdown["verified"] else "failed",
+                      "No active sessions | 0.00/hr" if self.shutdown["verified"] else "cek manual!")
+
+    # -- render sungguhan
+    def _real_body(self) -> None:
+        # Pra-cek: jangan menabrak sesi lain (stop --all di akhir akan mematikannya).
+        st = colab_status()
+        self.ccu_before = st["balance"]
+        self.log(f"Saldo awal: {st['balance']} CCU | sesi kosong={st['no_sessions']} | rate0={st['rate_zero']}")
+        if not st["ok"]:
+            raise RuntimeError("colab-cli tidak merespons (cek login colab).")
+        if not st["no_sessions"]:
+            raise RuntimeError("Masih ada sesi Colab aktif. Matikan dulu lewat tombol 'Darurat: Matikan Colab'.")
+
+        # 1) Nyalakan T4
+        self.set_step("nyalakan_colab", "running")
+        self.colab_touched = True
+        self.colab(["new", "-s", self.session, "--gpu", "T4"], timeout=420, retries=2)
+        gpu_out = self.exec_file(REMOTE_DIR / "gpu_check.py", timeout=60)
+        m = re.search(r"GPU=(.+)", gpu_out)
+        gpu = m.group(1).strip() if m else "?"
+        if "T4" not in gpu:
+            raise RuntimeError(f"GPU bukan T4: {gpu}")
+        self.set_step("nyalakan_colab", "done", gpu)
+
+        # 2) Unggah paket
+        self.set_step("unggah", "running")
+        self.colab(["upload", "-s", self.session, str(self.bundle_zip), REMOTE_BUNDLE], timeout=300, retries=3)
+        out = self.exec_file(REMOTE_DIR / "extract_bundle.py", timeout=60)
+        if "BUNDLE_OK" not in out:
+            raise RuntimeError("Ekstrak paket di VM gagal")
+        self.set_step("unggah", "done", f"{self.bundle_zip.stat().st_size // 1024} KB")
+
+        # 3) Mount Drive (OAuth bila diminta)
+        self.set_step("mount_drive", "running")
+        self._drivemount()
+        verify_script = self.dir / "verify_model.py"
+        verify_script.write_text(
+            (REMOTE_DIR / "verify_model.py").read_text(encoding="utf-8").replace("__MODEL_PATH__", json.dumps(self.render_info["model"])),
+            encoding="utf-8",
+        )
+        vout = self.exec_file(verify_script, timeout=60)
+        m = re.search(r"MODEL_OK size=(\d+)", vout)
+        if not m:
+            raise RuntimeError(f"Model tidak terbaca di Drive: {vout[-300:]}")
+        self.set_step("mount_drive", "done", f"model {int(m.group(1)) / 1e9:.2f} GB terbaca (tidak diunduh)")
+
+        # 4) Render
+        self.set_step("render", "running", "menyiapkan venv + model...")
+        lout = self.exec_file(FT / "launch_infer_v2.py", timeout=60)
+        if "LAUNCHED_INFER_V2_PID" not in lout:
+            raise RuntimeError("Gagal meluncurkan infer_pipeline_v2")
+        max_min = float(self.params.get("max_render_min") or 45)
+        deadline = time.time() + max_min * 60
+        status = "RUNNING"
+        fails = 0
+        while True:
+            for _ in range(20):
+                self.check_cancel()
+                time.sleep(1)
+            try:
+                cout = self.exec_file(REMOTE_DIR / "check_job.py", timeout=30, retries=3, quiet=True)
+                fails = 0
+            except RuntimeError as exc:
+                fails += 1
+                self.log(f"Cek status gagal ({fails}x): {exc}")
+                if fails >= 4:
+                    raise
+                continue
+            m = re.search(r"BVSTATUS=(\{.*\})", cout)
+            if not m:
+                continue
+            info = json.loads(m.group(1))
+            status = info["status"]
+            self.render_info.update({"phase": info["phase"], "chunks_done": info["chunks_done"], "remote_tail": info["tail"][-25:]})
+            note = "instal venv/paket..." if info["phase"] == "install" else f"chunk {info['chunks_done']}/{self.total_chunks}"
+            self.set_step("render", "running", note)
+            if status == "DONE":
+                self.render_info["final_line"] = info.get("final", "")
+                self.log(info.get("final", "SELESAI"))
+                break
+            if status == "FAILED":
+                raise RuntimeError("Render gagal di VM:\n" + "\n".join(info["tail"][-15:]))
+            if time.time() > deadline:
+                raise RuntimeError(f"Render melebihi batas {max_min:.0f} menit; dihentikan demi hemat CCU.")
+        self.set_step("render", "done", self.render_info.get("final_line", "")[:120])
+
+        # 5) Unduh (hanya audio + laporan; model tetap di Drive)
+        self.set_step("unduh", "running")
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        wanted = {
+            "raw_wav": (f"{REMOTE_OUT}/{self.basename}.wav", f"{self.basename}_raw.wav"),
+            "raw_mp3": (f"{REMOTE_OUT}/{self.basename}_128k.mp3", f"{self.basename}_raw_128k.mp3"),
+            "report": (f"{REMOTE_OUT}/{self.basename}_report.json", f"{self.basename}_report.json"),
+        }
+        for key, (remote, local_name) in wanted.items():
+            dst = self.out_dir / local_name
+            self.colab(["download", "-s", self.session, remote, str(dst)], timeout=300, retries=3)
+            if not dst.exists() or dst.stat().st_size == 0:
+                raise RuntimeError(f"Unduhan kosong: {local_name}")
+            self.outputs[key] = local_name
+        try:
+            rep = load_json(self.out_dir / wanted["report"][1])
+            self.metrics["render"] = {k: rep.get(k) for k in (
+                "total_duration_sec", "total_words", "overall_wpm", "mean_chunk_word_similarity",
+                "mean_section_word_similarity", "total_retries", "total_hallucination_flags", "elapsed_sec", "rubberband_used")}
+            self.metrics["render"]["range_semitone"] = (rep.get("overall_pitch") or {}).get("range_semitone")
+            self.metrics["render"]["p50_hz"] = (rep.get("overall_pitch") or {}).get("p50_hz")
+            low = []
+            for s in rep.get("sections", []):
+                for c in s.get("chunks", []):
+                    if c.get("word_similarity", 1.0) < 0.95:
+                        low.append({"s": s["section"], "c": c["chunk_index"], "tts": c["tts_text"], "asr": c["asr_text"], "word": c["word_similarity"]})
+            self.metrics["low_chunks"] = low
+        except Exception as exc:  # noqa: BLE001
+            self.log(f"Laporan tidak terbaca: {exc}")
+        self.master_src = self.out_dir / wanted["raw_wav"][1]
+        self.set_step("unduh", "done", ", ".join(self.outputs.values()))
+
+        # 6) Matikan Colab segera setelah unduh
+        self._shutdown_colab()
+        if not self.shutdown.get("verified"):
+            raise RuntimeError("Colab BELUM terverifikasi mati! Tekan 'Darurat: Matikan Colab' lalu cek colab usage.")
+
+    def _drivemount(self) -> None:
+        proc = subprocess.Popen(
+            [COLAB_BIN, "drivemount", "-s", self.session],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            env=colab_env(),
+            creationflags=CREATE_NO_WINDOW,
+        )
+        q: queue.Queue = queue.Queue()
+
+        def reader() -> None:
+            assert proc.stdout is not None
+            for ln in proc.stdout:
+                q.put(ln.rstrip("\r\n"))
+            q.put(None)
+
+        threading.Thread(target=reader, daemon=True).start()
+        deadline = time.time() + 900
+        sent_enter = False
+        transcript: list[str] = []
+        try:
+            while True:
+                try:
+                    ln = q.get(timeout=1.0)
+                except queue.Empty:
+                    ln = ""
+                if ln is None:
+                    break
+                if ln:
+                    transcript.append(ln)
+                    self.log(f"[drivemount] {ln}")
+                    url = re.search(r"(https://\S+)", ln)
+                    if url and not self.oauth_url and any("Please visit" in t or "Authorization" in t for t in transcript[-4:]):
+                        self.oauth_url = url.group(1)
+                        self.status = "need_oauth"
+                        self.set_step("mount_drive", "waiting", "menunggu izin Google Drive")
+                if self.oauth_url and not sent_enter and self.oauth_event.is_set():
+                    assert proc.stdin is not None
+                    try:
+                        proc.stdin.write("\n")
+                        proc.stdin.flush()
+                    except OSError:
+                        pass
+                    sent_enter = True
+                    self.status = "running"
+                    self.set_step("mount_drive", "running", "izin dikirim, mounting...")
+                if self.cancel_event.is_set():
+                    proc.kill()
+                    raise Cancelled("Dibatalkan saat mount Drive")
+                if time.time() > deadline:
+                    proc.kill()
+                    raise RuntimeError("Mount Drive habis waktu (15 menit)")
+            proc.wait(timeout=30)
+        finally:
+            self.oauth_url = None
+            if self.status == "need_oauth":
+                self.status = "running"
+        text = "\n".join(transcript)
+        if proc.returncode != 0 or ("Mounted at" not in text and "already mounted" not in text.lower()):
+            raise RuntimeError(f"drivemount gagal (rc={proc.returncode}): {text[-400:]}")
+
+    def _shutdown_colab(self) -> None:
+        self.set_step("matikan_colab", "running")
+        self.shutdown = colab_stop_all_verified(self.log)
+        self.ccu_after = self.shutdown.get("balance")
+        ok = self.shutdown.get("verified")
+        self.set_step("matikan_colab", "done" if ok else "failed",
+                      f"No active sessions | 0.00/hr | saldo {self.ccu_after}" if ok else "BELUM terverifikasi!")
+
+    def _mastering(self) -> None:
+        master = self.params.get("mastering") or DEFAULT_MASTER
+        if master == "none":
+            self.set_step("mastering", "skipped", "tanpa mastering")
+            return
+        self.set_step("mastering", "running")
+        t = time.time()
+        dst = self.out_dir / f"{self.basename}_{master}_128k.mp3"
+        ff = master_audio.find_ffmpeg()
+        with tempfile.TemporaryDirectory(prefix="bv_mst_") as td:
+            src_for_master = self.master_src
+            if self.master_src.suffix.lower() == ".wav":
+                norm_wav = Path(td) / "norm_lufs14.wav"
+                master_audio.run_ffmpeg(
+                    ["-i", str(self.master_src), "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "1", str(norm_wav)],
+                    ff,
+                )
+                src_for_master = norm_wav
+            master_audio.apply_mastering(src_for_master, dst, master, ff)
+            self.outputs["master_mp3"] = dst.name
+            try:
+                m_raw = master_audio.measure_audio_metrics(src_for_master, ff)
+                m_mst = master_audio.measure_audio_metrics(dst, ff)
+                b_raw = m_raw["bands"]["body_80_220Hz"]["rms_db"]
+                b_mst = m_mst["bands"]["body_80_220Hz"]["rms_db"]
+                s_raw = m_raw["bands"]["sib_5k_9kHz"]["peak_db"]
+                s_mst = m_mst["bands"]["sib_5k_9kHz"]["peak_db"]
+                self.metrics["mastering"] = {
+                    "profile": master,
+                    "duration_sec": m_mst["duration_sec"],
+                    "bytes": m_mst["bytes"],
+                    "flat_factor": m_mst["overall"]["flat_factor"],
+                    "peak_db": m_mst["overall"]["peak_db"],
+                    "body_delta_db": round(b_mst - b_raw, 2) if (b_raw is not None and b_mst is not None) else None,
+                    "sib_peak_delta_db": round(s_mst - s_raw, 2) if (s_raw is not None and s_mst is not None) else None,
+                }
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"Metrik mastering gagal dihitung: {exc}")
+        self.set_step("mastering", "done", f"{dst.name} ({time.time() - t:.1f}s)")
+        self.log(f"Mastering selesai: {dst.name}")
+
+
+class JobManager:
+    def __init__(self) -> None:
+        self.current: Job | None = None
+        self._lock = threading.Lock()
+
+    def start(self, params: dict, dry_run: bool) -> Job:
+        with self._lock:
+            if self.current and self.current.status in ("queued", "running", "need_oauth"):
+                raise RuntimeError("Masih ada job berjalan. Tunggu selesai atau batalkan.")
+            job = Job(params, dry_run)
+            self.current = job
+            threading.Thread(target=job.run, name=f"job-{job.id}", daemon=True).start()
+            return job
+
+    def history(self, limit: int = 30) -> list[dict]:
+        items = []
+        if JOBS_DIR.exists():
+            for d in sorted(JOBS_DIR.iterdir(), reverse=True)[:limit]:
+                sf = d / "state.json"
+                if sf.exists():
+                    try:
+                        s = load_json(sf)
+                        s.pop("logs", None)
+                        items.append(s)
+                    except Exception:  # noqa: BLE001
+                        pass
+        return items

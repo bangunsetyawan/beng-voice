@@ -1,0 +1,877 @@
+{
+  "version": "v2",
+  "elapsed_sec": 833.21,
+  "rubberband_available": true,
+  "winner_checkpoint": {
+    "epoch": 5,
+    "roles": [
+      "best_speech"
+    ],
+    "tournament_score": 0.9785,
+    "val_score": 4.84425,
+    "val_loss_total": 5.89024,
+    "val_loss_speech": 3.79827,
+    "val_loss_text": 2.09197
+  },
+  "v1_vs_v2_summary": {
+    "v1_mean_word_similarity": 0.9833,
+    "v2_mean_word_similarity": 0.9653,
+    "delta_word_similarity": -0.018,
+    "v1_mean_char_similarity": 0.9994,
+    "v2_mean_char_similarity": 0.9968,
+    "delta_char_similarity": -0.0026
+  },
+  "v1_segments": [
+    {
+      "index": 1,
+      "style": "narator",
+      "text": "Pernah enggak ya, kita merasa hari berjalan terlalu cepat, padahal perhatian kitalah yang terus terpecah sejak pagi?",
+      "asr_text": "Pernah enggak? Ya, kita merasa hari berjalan terlalu cepat, padahal perhatian kitalah yang terus terpecah sejak pagi.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 118.7,
+      "pitch": {
+        "duration_sec": 8.59,
+        "p10_hz": 102.38,
+        "p50_hz": 115.91,
+        "p90_hz": 139.45,
+        "range_semitone": 5.35
+      },
+      "chunks": [
+        {
+          "tts_text": "Pernah engga, ya, kita merasa hari berjalan terlalu cepat, padahal perhatian kitalah yang terus terpecah sejak pagi?",
+          "attempt_used": 2,
+          "exag_used": 0.62,
+          "speed_used": 0.95,
+          "asr_text": "Pernah enggak? Ya, kita merasa hari berjalan terlalu cepat, padahal perhatian kitalah yang terus terpecah sejak pagi.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 118.7,
+          "pitch": {
+            "duration_sec": 8.59,
+            "p10_hz": 102.38,
+            "p50_hz": 115.91,
+            "p90_hz": 139.45,
+            "range_semitone": 5.35
+          }
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "style": "narator",
+      "text": "Sesekali, coba perhatikan hal-hal sepele yang terjadi terus-menerus. Perbedaan metode yang efektif dan melelahkan sebenarnya sangat sederhana.",
+      "asr_text": "Sesekali, coba perhatikan hal-hal sepele yang terjadi terus menerus. Perbedaan metode yang efektif dan melelahkan sebenarnya sangat sederhana.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 102.2,
+      "pitch": {
+        "duration_sec": 11.16,
+        "p10_hz": 102.08,
+        "p50_hz": 111.96,
+        "p90_hz": 142.7,
+        "range_semitone": 5.8
+      },
+      "chunks": [
+        {
+          "tts_text": "Sesekali, coba perhatikan hal hal sepele yang terjadi terus menerus.",
+          "attempt_used": 3,
+          "exag_used": 0.5,
+          "speed_used": 1.0,
+          "asr_text": "Sesekali, coba perhatikan hal-hal sepele yang terjadi terus menerus.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 109.5,
+          "pitch": {
+            "duration_sec": 5.48,
+            "p10_hz": 106.29,
+            "p50_hz": 115.24,
+            "p90_hz": 140.25,
+            "range_semitone": 4.8
+          }
+        },
+        {
+          "tts_text": "Perbedaan metode yang efektif dan melelahkan sebenarnya sangat sederhana.",
+          "attempt_used": 1,
+          "exag_used": 0.5,
+          "speed_used": 0.95,
+          "asr_text": "Perbedaan metode yang efektif dan melelahkan sebenarnya sangat sederhana.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 102.7,
+          "pitch": {
+            "duration_sec": 5.26,
+            "p10_hz": 100.56,
+            "p50_hz": 109.41,
+            "p90_hz": 143.53,
+            "range_semitone": 6.16
+          }
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "style": "narator",
+      "text": "Sebagai contoh nyata, seorang tokoh membangun reputasi yang kokoh lewat proses kontrol dan evaluasi yang berbeda-beda di setiap konteks.",
+      "asr_text": "Sebagai contoh nyata, seorang tokoh membangun reputasi yang kokoh lewat proses kontrol dan evaluasi yang berbeda-beda di setiap konteks.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 110.0,
+      "pitch": {
+        "duration_sec": 10.91,
+        "p10_hz": 105.07,
+        "p50_hz": 113.92,
+        "p90_hz": 142.7,
+        "range_semitone": 5.3
+      },
+      "chunks": [
+        {
+          "tts_text": "Sebagai contoh nyata,",
+          "attempt_used": 1,
+          "exag_used": 0.5,
+          "speed_used": 1.0,
+          "asr_text": "Sebagai contoh nyata,",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 118.4,
+          "pitch": {
+            "duration_sec": 1.52,
+            "p10_hz": 104.71,
+            "p50_hz": 115.91,
+            "p90_hz": 148.25,
+            "range_semitone": 6.02
+          }
+        },
+        {
+          "tts_text": "seorang tokoh membangun reputasi yang kokoh lewat proses kontrol dan evaluasi yang berbeda beda di setiap konteks.",
+          "attempt_used": 1,
+          "exag_used": 0.5,
+          "speed_used": 0.95,
+          "asr_text": "Seorang tokoh membangun reputasi yang kokoh lewat proses kontrol dan evaluasi yang berbeda-beda di setiap konteks.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 111.6,
+          "pitch": {
+            "duration_sec": 9.14,
+            "p10_hz": 105.68,
+            "p50_hz": 113.92,
+            "p90_hz": 141.88,
+            "range_semitone": 5.1
+          }
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "style": "tegas",
+      "text": "Faktanya, tidak sesederhana itu! Rencana sehebat apa pun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari!",
+      "asr_text": "Faktanya tidak sesederhana itu. Rencana sehebat apapun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari.",
+      "char_similarity": 0.9961,
+      "word_similarity": 0.9,
+      "wpm": 109.5,
+      "pitch": {
+        "duration_sec": 10.96,
+        "p10_hz": 109.41,
+        "p50_hz": 125.68,
+        "p90_hz": 152.07,
+        "range_semitone": 5.7
+      },
+      "chunks": [
+        {
+          "tts_text": "Faktanya, tidak sesederhana itu!",
+          "attempt_used": 3,
+          "exag_used": 0.88,
+          "speed_used": 1.0,
+          "asr_text": "Faktanya tidak sesederhana itu.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 98.4,
+          "pitch": {
+            "duration_sec": 2.44,
+            "p10_hz": 110.04,
+            "p50_hz": 126.4,
+            "p90_hz": 146.98,
+            "range_semitone": 5.01
+          }
+        },
+        {
+          "tts_text": "Rencana sehebat apa pun tidak akan berarti apa apa tanpa langkah kecil yang konsisten setiap hari!",
+          "attempt_used": 1,
+          "exag_used": 0.88,
+          "speed_used": 0.95,
+          "asr_text": "Rencana sehebat apapun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari.",
+          "char_similarity": 0.9948,
+          "word_similarity": 0.875,
+          "wpm": 119.4,
+          "pitch": {
+            "duration_sec": 8.04,
+            "p10_hz": 109.72,
+            "p50_hz": 124.59,
+            "p90_hz": 154.72,
+            "range_semitone": 5.95
+          }
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "style": "narator",
+      "text": "Kalau dipikir-pikir lagi, bukankah kita sering memotong-motong fokus hanya demi hal sepele yang sebenarnya enggak mendesak?",
+      "asr_text": "Kalau dipikir-pikir lagi, bukankah kita sering memotong-motong fokus hanya demi hal sepele yang sebenarnya enggak mendesak?",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 124.4,
+      "pitch": {
+        "duration_sec": 8.68,
+        "p10_hz": 103.86,
+        "p50_hz": 113.26,
+        "p90_hz": 146.04,
+        "range_semitone": 5.9
+      },
+      "chunks": [
+        {
+          "tts_text": "Kalau dipikir pikir lagi, bukankah kita sering memotong motong fokus hanya demi hal sepele yang sebenarnya engga mendesak?",
+          "attempt_used": 2,
+          "exag_used": 0.62,
+          "speed_used": 0.95,
+          "asr_text": "Kalau dipikir-pikir lagi, bukankah kita sering memotong-motong fokus hanya demi hal sepele yang sebenarnya enggak mendesak?",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 124.4,
+          "pitch": {
+            "duration_sec": 8.68,
+            "p10_hz": 103.86,
+            "p50_hz": 113.26,
+            "p90_hz": 146.04,
+            "range_semitone": 5.9
+          }
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "style": "tenang",
+      "text": "Pada akhirnya, pelankan langkah sejenak. Perubahan besar bergerak pelan-pelan, diam-diam, sampai hasilnya terasa nyata.",
+      "asr_text": "Pada akhirnya, pelankan langkah sejenak, perubahan besar bergerak pelan-pelan, diam-diam, sampai hasilnya terasa nyata.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 104.0,
+      "pitch": {
+        "duration_sec": 9.23,
+        "p10_hz": 97.08,
+        "p50_hz": 106.91,
+        "p90_hz": 121.89,
+        "range_semitone": 3.94
+      },
+      "chunks": [
+        {
+          "tts_text": "Pada akhirnya, pelankan langkah sejenak.",
+          "attempt_used": 2,
+          "exag_used": 0.36,
+          "speed_used": 1.0,
+          "asr_text": "Pada akhirnya, pelankan langkah sejenak.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 101.4,
+          "pitch": {
+            "duration_sec": 2.96,
+            "p10_hz": 96.91,
+            "p50_hz": 106.91,
+            "p90_hz": 134.39,
+            "range_semitone": 5.66
+          }
+        },
+        {
+          "tts_text": "Perubahan besar bergerak pelan pelan, diam diam, sampai hasilnya terasa nyata.",
+          "attempt_used": 1,
+          "exag_used": 0.36,
+          "speed_used": 0.95,
+          "asr_text": "Perubahan besar bergerak pelan-pelan, diam-diam, sampai hasilnya terasa nyata.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 112.8,
+          "pitch": {
+            "duration_sec": 5.85,
+            "p10_hz": 98.6,
+            "p50_hz": 107.53,
+            "p90_hz": 121.39,
+            "range_semitone": 3.6
+          }
+        }
+      ]
+    }
+  ],
+  "v2_segments": [
+    {
+      "index": 1,
+      "style": "narator",
+      "text": "Pernah enggak ya, kita merasa hari berjalan terlalu cepat, padahal perhatian kitalah yang terus terpecah sejak pagi?",
+      "asr_text": "Pernah nggak? Ya, kita merasa hari berjalan terlalu cepat, padahal perhatian kitalah yang terus terpecah sejak pagi.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 115.4,
+      "pitch": {
+        "duration_sec": 8.84,
+        "p10_hz": 105.07,
+        "p50_hz": 119.31,
+        "p90_hz": 140.25,
+        "range_semitone": 5.0
+      },
+      "chunks": [
+        {
+          "tts_text": "Pernah engga, ya, kita merasa hari berjalan terlalu cepat, padahal perhatian kitalah yang terus terpecah sejak pagi?",
+          "attempt_used": 1,
+          "exag_used": 0.62,
+          "speed_used": 0.95,
+          "asr_text": "Pernah nggak? Ya, kita merasa hari berjalan terlalu cepat, padahal perhatian kitalah yang terus terpecah sejak pagi.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 115.4,
+          "pitch": {
+            "duration_sec": 8.84,
+            "p10_hz": 105.07,
+            "p50_hz": 119.31,
+            "p90_hz": 140.25,
+            "range_semitone": 5.0
+          }
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "style": "narator",
+      "text": "Sesekali, coba perhatikan hal-hal sepele yang terjadi terus-menerus. Perbedaan metode yang efektif dan melelahkan sebenarnya sangat sederhana.",
+      "asr_text": "Sesekali, coba perhatikan hal-hal sebele yang terjadi terus menerus. Perbedaan metode yang efektif dan melelahkan sebenarnya sangat sederhana.",
+      "char_similarity": 0.9928,
+      "word_similarity": 0.9474,
+      "wpm": 95.7,
+      "pitch": {
+        "duration_sec": 11.91,
+        "p10_hz": 102.67,
+        "p50_hz": 116.58,
+        "p90_hz": 139.45,
+        "range_semitone": 5.3
+      },
+      "chunks": [
+        {
+          "tts_text": "Sesekali, coba perhatikan hal hal sepele yang terjadi terus menerus.",
+          "attempt_used": 1,
+          "exag_used": 0.5,
+          "speed_used": 1.0,
+          "asr_text": "Sesekali, coba perhatikan hal-hal sebele yang terjadi terus menerus.",
+          "char_similarity": 0.9848,
+          "word_similarity": 0.9,
+          "wpm": 104.2,
+          "pitch": {
+            "duration_sec": 5.76,
+            "p10_hz": 105.44,
+            "p50_hz": 117.26,
+            "p90_hz": 147.23,
+            "range_semitone": 5.78
+          }
+        },
+        {
+          "tts_text": "Perbedaan metode yang efektif dan melelahkan sebenarnya sangat sederhana.",
+          "attempt_used": 1,
+          "exag_used": 0.5,
+          "speed_used": 0.95,
+          "asr_text": "Perbedaan metode yang efektif dan melelahkan sebenarnya sangat sederhana.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 94.2,
+          "pitch": {
+            "duration_sec": 5.73,
+            "p10_hz": 101.49,
+            "p50_hz": 115.58,
+            "p90_hz": 129.66,
+            "range_semitone": 4.24
+          }
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "style": "narator",
+      "text": "Sebagai contoh nyata, seorang tokoh membangun reputasi yang kokoh lewat proses kontrol dan evaluasi yang berbeda-beda di setiap konteks.",
+      "asr_text": "Sebagai contoh nyata, seorang tokoh membangun reputasi yang kokoh lewat proses kontrol dan evaluasi yang berbeda-beda di setiap konteks.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 112.7,
+      "pitch": {
+        "duration_sec": 10.65,
+        "p10_hz": 106.91,
+        "p50_hz": 117.26,
+        "p90_hz": 152.07,
+        "range_semitone": 6.1
+      },
+      "chunks": [
+        {
+          "tts_text": "Sebagai contoh nyata,",
+          "attempt_used": 1,
+          "exag_used": 0.5,
+          "speed_used": 1.0,
+          "asr_text": "Sebagai contoh nyata,",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 118.4,
+          "pitch": {
+            "duration_sec": 1.52,
+            "p10_hz": 106.42,
+            "p50_hz": 113.26,
+            "p90_hz": 152.77,
+            "range_semitone": 6.26
+          }
+        },
+        {
+          "tts_text": "seorang tokoh membangun reputasi yang kokoh lewat proses kontrol dan evaluasi yang berbeda beda di setiap konteks.",
+          "attempt_used": 1,
+          "exag_used": 0.5,
+          "speed_used": 0.95,
+          "asr_text": "Seorang tokoh membangun reputasi yang kokoh lewat proses kontrol dan evaluasi yang berbeda-beda di setiap konteks.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 114.9,
+          "pitch": {
+            "duration_sec": 8.88,
+            "p10_hz": 106.91,
+            "p50_hz": 117.94,
+            "p90_hz": 145.29,
+            "range_semitone": 5.31
+          }
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "style": "tegas",
+      "text": "Faktanya, tidak sesederhana itu! Rencana sehebat apa pun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari!",
+      "asr_text": "Faktanya, tidak sesederhana itu. Rencana sehebat apapun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari.",
+      "char_similarity": 0.9961,
+      "word_similarity": 0.9,
+      "wpm": 113.1,
+      "pitch": {
+        "duration_sec": 10.61,
+        "p10_hz": 108.78,
+        "p50_hz": 124.95,
+        "p90_hz": 156.52,
+        "range_semitone": 6.3
+      },
+      "chunks": [
+        {
+          "tts_text": "Faktanya, tidak sesederhana itu!",
+          "attempt_used": 1,
+          "exag_used": 0.88,
+          "speed_used": 1.0,
+          "asr_text": "Faktanya, tidak sesederhana itu.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 87.0,
+          "pitch": {
+            "duration_sec": 2.76,
+            "p10_hz": 106.66,
+            "p50_hz": 118.62,
+            "p90_hz": 148.26,
+            "range_semitone": 5.7
+          }
+        },
+        {
+          "tts_text": "Rencana sehebat apa pun tidak akan berarti apa apa tanpa langkah kecil yang konsisten setiap hari!",
+          "attempt_used": 1,
+          "exag_used": 0.88,
+          "speed_used": 0.95,
+          "asr_text": "Rencana sehebat apapun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari.",
+          "char_similarity": 0.9948,
+          "word_similarity": 0.875,
+          "wpm": 130.3,
+          "pitch": {
+            "duration_sec": 7.37,
+            "p10_hz": 113.07,
+            "p50_hz": 127.5,
+            "p90_hz": 157.43,
+            "range_semitone": 5.73
+          }
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "style": "narator",
+      "text": "Kalau dipikir-pikir lagi, bukankah kita sering memotong-motong fokus hanya demi hal sepele yang sebenarnya enggak mendesak?",
+      "asr_text": "Kalau dipikir-pikir lagi, bukankah kita sering memotong-motong fokus hanya demi hal sebele yang sebenarnya enggak mendesak?",
+      "char_similarity": 0.9917,
+      "word_similarity": 0.9444,
+      "wpm": 130.3,
+      "pitch": {
+        "duration_sec": 8.29,
+        "p10_hz": 102.67,
+        "p50_hz": 112.61,
+        "p90_hz": 129.36,
+        "range_semitone": 4.0
+      },
+      "chunks": [
+        {
+          "tts_text": "Kalau dipikir pikir lagi, bukankah kita sering memotong motong fokus hanya demi hal sepele yang sebenarnya engga mendesak?",
+          "attempt_used": 1,
+          "exag_used": 0.62,
+          "speed_used": 0.95,
+          "asr_text": "Kalau dipikir-pikir lagi, bukankah kita sering memotong-motong fokus hanya demi hal sebele yang sebenarnya enggak mendesak?",
+          "char_similarity": 0.9917,
+          "word_similarity": 0.9444,
+          "wpm": 130.3,
+          "pitch": {
+            "duration_sec": 8.29,
+            "p10_hz": 102.67,
+            "p50_hz": 112.61,
+            "p90_hz": 129.36,
+            "range_semitone": 4.0
+          }
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "style": "tenang",
+      "text": "Pada akhirnya, pelankan langkah sejenak. Perubahan besar bergerak pelan-pelan, diam-diam, sampai hasilnya terasa nyata.",
+      "asr_text": "Pada akhirnya, pelankan langkah sejenak, perubahan besar bergerak pelan-pelan, diam-diam, sampai hasilnya terasa nyata.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 102.5,
+      "pitch": {
+        "duration_sec": 9.37,
+        "p10_hz": 96.91,
+        "p50_hz": 106.91,
+        "p90_hz": 126.4,
+        "range_semitone": 4.6
+      },
+      "chunks": [
+        {
+          "tts_text": "Pada akhirnya, pelankan langkah sejenak.",
+          "attempt_used": 1,
+          "exag_used": 0.36,
+          "speed_used": 1.0,
+          "asr_text": "Pada akhirnya, pelankan langkah sejenak.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 111.9,
+          "pitch": {
+            "duration_sec": 2.68,
+            "p10_hz": 97.58,
+            "p50_hz": 106.91,
+            "p90_hz": 120.0,
+            "range_semitone": 3.58
+          }
+        },
+        {
+          "tts_text": "Perubahan besar bergerak pelan pelan, diam diam, sampai hasilnya terasa nyata.",
+          "attempt_used": 1,
+          "exag_used": 0.36,
+          "speed_used": 0.95,
+          "asr_text": "Perubahan besar bergerak pelan-pelan, diam-diam, sampai hasilnya terasa nyata.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 105.3,
+          "pitch": {
+            "duration_sec": 6.27,
+            "p10_hz": 97.41,
+            "p50_hz": 106.29,
+            "p90_hz": 132.54,
+            "range_semitone": 5.33
+          }
+        }
+      ]
+    }
+  ],
+  "custom_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus-menerus dan penuh kontrol akan membentuk fondasi yang kokoh, bukan sekadar hasil sesaat.",
+  "custom_text_normalized": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh, bukan sekadar hasil sesaat.",
+  "custom_presets": [
+    {
+      "name": "tenang_pelan",
+      "speed": 0.94,
+      "pitch_st": -0.5,
+      "exaggeration": 0.35,
+      "cfg_weight": 0.35,
+      "asr_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh, bukan sekadar hasil sesaat.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 116.8,
+      "pitch": {
+        "duration_sec": 10.79,
+        "p10_hz": 96.13,
+        "p50_hz": 105.07,
+        "p90_hz": 114.58,
+        "range_semitone": 3.04
+      },
+      "chunks": [
+        {
+          "tts_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh,",
+          "attempt_used": 1,
+          "exag_used": 0.35,
+          "speed_used": 0.94,
+          "asr_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 122.9,
+          "pitch": {
+            "duration_sec": 8.3,
+            "p10_hz": 95.24,
+            "p50_hz": 103.86,
+            "p90_hz": 113.92,
+            "range_semitone": 3.1
+          }
+        },
+        {
+          "tts_text": "bukan sekadar hasil sesaat.",
+          "attempt_used": 2,
+          "exag_used": 0.35,
+          "speed_used": 0.893,
+          "asr_text": "Bukan sekadar hasil sesaat.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 107.1,
+          "pitch": {
+            "duration_sec": 2.24,
+            "p10_hz": 99.17,
+            "p50_hz": 106.91,
+            "p90_hz": 136.1,
+            "range_semitone": 5.48
+          }
+        }
+      ]
+    },
+    {
+      "name": "narator_standar",
+      "speed": 1.0,
+      "pitch_st": 0.0,
+      "exaggeration": 0.5,
+      "cfg_weight": 0.5,
+      "asr_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh, bukan sekadar hasil sesaat.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 115.3,
+      "pitch": {
+        "duration_sec": 10.93,
+        "p10_hz": 104.47,
+        "p50_hz": 114.58,
+        "p90_hz": 137.05,
+        "range_semitone": 4.7
+      },
+      "chunks": [
+        {
+          "tts_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh,",
+          "attempt_used": 2,
+          "exag_used": 0.5,
+          "speed_used": 1.0,
+          "asr_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 124.4,
+          "pitch": {
+            "duration_sec": 8.2,
+            "p10_hz": 105.68,
+            "p50_hz": 115.24,
+            "p90_hz": 137.84,
+            "range_semitone": 4.6
+          }
+        },
+        {
+          "tts_text": "bukan sekadar hasil sesaat.",
+          "attempt_used": 3,
+          "exag_used": 0.5,
+          "speed_used": 0.95,
+          "asr_text": "Bukan sekadar hasil sesaat.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 96.8,
+          "pitch": {
+            "duration_sec": 2.48,
+            "p10_hz": 102.08,
+            "p50_hz": 106.29,
+            "p90_hz": 124.02,
+            "range_semitone": 3.37
+          }
+        }
+      ]
+    },
+    {
+      "name": "tegas_berenergi",
+      "speed": 1.04,
+      "pitch_st": 0.5,
+      "exaggeration": 0.75,
+      "cfg_weight": 0.62,
+      "asr_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh, bukan sekadar hasil sesaat.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 117.8,
+      "pitch": {
+        "duration_sec": 10.7,
+        "p10_hz": 112.61,
+        "p50_hz": 130.86,
+        "p90_hz": 165.83,
+        "range_semitone": 6.7
+      },
+      "chunks": [
+        {
+          "tts_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh,",
+          "attempt_used": 1,
+          "exag_used": 0.75,
+          "speed_used": 1.04,
+          "asr_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 122.2,
+          "pitch": {
+            "duration_sec": 8.35,
+            "p10_hz": 112.61,
+            "p50_hz": 130.86,
+            "p90_hz": 166.98,
+            "range_semitone": 6.82
+          }
+        },
+        {
+          "tts_text": "bukan sekadar hasil sesaat.",
+          "attempt_used": 1,
+          "exag_used": 0.75,
+          "speed_used": 0.988,
+          "asr_text": "bukan sekadar hasil sesaat.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 113.7,
+          "pitch": {
+            "duration_sec": 2.11,
+            "p10_hz": 116.11,
+            "p50_hz": 132.76,
+            "p90_hz": 142.7,
+            "range_semitone": 3.57
+          }
+        }
+      ]
+    },
+    {
+      "name": "short_tiktok_padat",
+      "speed": 1.1,
+      "pitch_st": 0.5,
+      "exaggeration": 0.7,
+      "cfg_weight": 0.65,
+      "asr_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh, bukan sekadar hasil sesaat.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "wpm": 133.1,
+      "pitch": {
+        "duration_sec": 9.47,
+        "p10_hz": 111.96,
+        "p50_hz": 128.61,
+        "p90_hz": 162.98,
+        "range_semitone": 6.5
+      },
+      "chunks": [
+        {
+          "tts_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh,",
+          "attempt_used": 2,
+          "exag_used": 0.7,
+          "speed_used": 1.1,
+          "asr_text": "Pada akhirnya, metode sederhana yang dijalankan secara terus menerus dan penuh kontrol akan membentuk fondasi yang kokoh.",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 139.5,
+          "pitch": {
+            "duration_sec": 7.31,
+            "p10_hz": 112.22,
+            "p50_hz": 128.61,
+            "p90_hz": 162.98,
+            "range_semitone": 6.46
+          }
+        },
+        {
+          "tts_text": "bukan sekadar hasil sesaat.",
+          "attempt_used": 1,
+          "exag_used": 0.7,
+          "speed_used": 1.045,
+          "asr_text": "bukan sekadar hasil sesaat",
+          "char_similarity": 1.0,
+          "word_similarity": 1.0,
+          "wpm": 125.7,
+          "pitch": {
+            "duration_sec": 1.91,
+            "p10_hz": 108.78,
+            "p50_hz": 123.52,
+            "p90_hz": 161.3,
+            "range_semitone": 6.82
+          }
+        }
+      ]
+    }
+  ],
+  "longform_test": {
+    "mp3_file": "v2_narasi_panjang_64k.mp3",
+    "total_duration_sec": 161.94,
+    "total_duration_min": 2.7,
+    "total_words": 280,
+    "overall_wpm": 103.7,
+    "mean_section_word_similarity": 0.9756,
+    "sections": [
+      {
+        "section": 1,
+        "style": "narator",
+        "preset": "narator_standar",
+        "word_count": 83,
+        "duration_sec": 46.37,
+        "wpm": 107.4,
+        "word_similarity": 1.0,
+        "char_similarity": 1.0,
+        "pitch_st": 5.34,
+        "asr_text": "Pernah enggak ya, kita merasa hari berjalan terlalu cepat, padahal daftar pekerjaan pokok di depan mata nyaris tidak berkurang sama sekali. Di era informasi yang terus bergerak tanpa henti, perhatian manusia menjadi sumber daya paling langka sekaligus paling mudah terpecah. Banyak orang mengira produktivitas ditentukan oleh seberapa lama mereka duduk di depan layar. Padahal, berbagai riset psikologi kognitif menunjukkan hal yang berbeda-beda. Kualitas hasil kerja hampir selalu bergantung pada keutuhan fokus dalam satu blok waktu, bukan panjangnya jam kerja yang terpotong-potong.",
+        "chunks_count": 8,
+        "retries_triggered": 2
+      },
+      {
+        "section": 2,
+        "style": "tenang",
+        "preset": "tenang_pelan",
+        "word_count": 97,
+        "duration_sec": 62.2,
+        "wpm": 93.6,
+        "word_similarity": 0.9381,
+        "char_similarity": 0.9773,
+        "pitch_st": 4.6,
+        "asr_text": "Sesekali, coba perhatikan pola kerja kita sendiri dari kejauhan. Setiap kali kita berpindah dari satu tugas ke tugas lain, karena gangguan sebele, otak tidak langsung ikut berpindah pada detik yang sama. Sebagian energi mental tertinggal pada pekerjaan sebelumnya, sementara sisanya harus dipakai untuk beradaptasi ulang. Fenomena yang disebut residu perhatian ini terjadi terus-menerus, diam-diam menguras kejernihan, berpikir sebelum hari mencapai tengah siang. Sebagai contoh nyata, seorang tokoh, beriset maupun kreator yang kokoh tidak mengandalkan kecepatan sesaat. Mereka menata metode kerja yang sederhana, memisahkan waktu riset dari waktu produksi, lalu menjaga kontrol penuh atas ritme eksekusi. Terima kasih telah menonton!",
+        "chunks_count": 9,
+        "retries_triggered": 0
+      },
+      {
+        "section": 3,
+        "style": "tegas",
+        "preset": "tegas_berenergi",
+        "word_count": 56,
+        "duration_sec": 26.69,
+        "wpm": 125.9,
+        "word_similarity": 0.9643,
+        "char_similarity": 0.9987,
+        "pitch_st": 6.8,
+        "asr_text": "Faktanya, sistem kerja yang berantakan tidak bisa diperbaiki hanya dengan menambah daftar aplikasi atau menonton lebih banyak teori. Tanpa batasan yang jelas, metode sehebat apapun bakal terasa bertele-tele dan berakhir kosong di tengah jalan. Kuncinya justru terletak pada keberanian memotong-motong proyek besar menjadi langkah kecil yang konkret dan langsung dikerjakan hari itu juga.",
+        "chunks_count": 3,
+        "retries_triggered": 1
+      },
+      {
+        "section": 4,
+        "style": "tenang",
+        "preset": "tenang_pelan",
+        "word_count": 44,
+        "duration_sec": 24.13,
+        "wpm": 109.4,
+        "word_similarity": 1.0,
+        "char_similarity": 1.0,
+        "pitch_st": 4.6,
+        "asr_text": "Pada akhirnya, kemajuan besar hampir tidak pernah lahir dari ledakan semangat satu malam. Ia tumbuh pelan-pelan, langkah demi langkah, lewat kebiasaan kecil yang dijaga konsisten. Pelankan langkah sejenak. Pilih satu hal pokok yang paling berdampak hari ini, dan selesaikan dengan tenang sampai tuntas.",
+        "chunks_count": 4,
+        "retries_triggered": 1
+      }
+    ]
+  },
+  "outputs": [
+    "v1_vs_v2_perbandingan_64k.mp3",
+    "v1_only_64k.mp3",
+    "v2_only_64k.mp3",
+    "v2_custom_kontrol_demo_64k.mp3",
+    "v2_narasi_panjang_64k.mp3"
+  ]
+}

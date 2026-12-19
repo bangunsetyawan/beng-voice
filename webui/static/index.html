@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>beng-voice · Studio Narasi</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">🎙️ <b>beng-voice</b> <span class="muted">Studio Narasi v3.1</span></div>
+  <div class="colab-pill" id="colabPill" title="Status Colab">Colab: cek…</div>
+  <button class="btn ghost small" id="btnColabRefresh" title="Cek ulang colab sessions + usage">↻</button>
+  <button class="btn danger small" id="btnColabStop" title="colab stop --all + verifikasi">Darurat: Matikan Colab</button>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="render">Render</button>
+  <button class="tab" data-tab="kamus">Kamus Pelafalan</button>
+  <button class="tab" data-tab="riwayat">Riwayat</button>
+</nav>
+
+<main>
+<!-- ============================ RENDER ============================ -->
+<section id="tab-render" class="tabpane active">
+  <div class="grid">
+    <div class="card">
+      <div class="card-head">
+        <h2>Naskah</h2>
+        <span class="muted" id="charCount">0 karakter</span>
+      </div>
+      <div class="toolbar">
+        <button class="btn small" data-insert="[jeda:0.5] ">+ jeda 0.5</button>
+        <button class="btn small" data-insert="[jeda:1.0] ">+ jeda 1.0</button>
+        <button class="btn small" data-wrap="tenang">[tenang]</button>
+        <button class="btn small" data-wrap="narator">[narator]</button>
+        <button class="btn small" data-wrap="tegas">[tegas]</button>
+        <span class="muted hint">Baris kosong = paragraf baru · tulis <b>é</b> manual untuk e-taling khusus</span>
+      </div>
+      <textarea id="script" rows="14" spellcheck="false" placeholder="Tulis naskah narasi di sini…"></textarea>
+      <div class="row">
+        <label>Nama file <input id="basename" value="narasi" maxlength="48"></label>
+        <button class="btn" id="btnPreview">Pratinjau pemecahan (0 CCU)</button>
+      </div>
+      <div id="previewBox" class="preview hidden"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Suara & Nada</h2></div>
+      <label class="full">Preset
+        <select id="preset"></select>
+      </label>
+      <div class="row">
+        <label>Model <select id="model"></select></label>
+        <label>Referensi <select id="ref"></select></label>
+      </div>
+      <div id="sliders"></div>
+      <details>
+        <summary>Jeda (detik)</summary>
+        <div id="pauseSliders"></div>
+      </details>
+      <details>
+        <summary>Penekanan tanda baca</summary>
+        <div id="boostSliders"></div>
+        <p class="muted small">Tip: jika huruf <b>h</b> di "keahlian" melunak di kalimat tanya, turunkan boost tanya ke ±0.08.</p>
+      </details>
+      <label class="full">Mastering lokal
+        <select id="mastering"></select>
+      </label>
+      <div class="row">
+        <button class="btn ghost" id="btnResetPreset">Reset ke preset</button>
+        <button class="btn ghost" id="btnSavePreset">Simpan sebagai preset baru…</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>Render</h2>
+      <span class="muted" id="jobMeta"></span>
+    </div>
+    <div class="row">
+      <button class="btn primary big" id="btnRender">▶ Render dengan Colab T4</button>
+      <button class="btn" id="btnDry">Uji kering (tanpa Colab)</button>
+      <label class="inline">Batas render <input id="maxMin" type="number" min="10" max="120" value="45" style="width:4.5em"> menit</label>
+      <button class="btn danger hidden" id="btnCancel">Batalkan</button>
+    </div>
+
+    <div id="oauthBox" class="oauth hidden">
+      <h3>🔐 Izin Google Drive diperlukan</h3>
+      <p>Buka URL berikut (bisa dari HP), pilih akun yang sama dengan Colab, klik <b>Izinkan</b>, lalu tekan tombol di bawah.</p>
+      <textarea id="oauthUrl" readonly rows="4"></textarea>
+      <div class="row">
+        <a class="btn" id="oauthOpen" target="_blank" rel="noopener">Buka URL</a>
+        <button class="btn" id="oauthCopy">Salin URL</button>
+        <button class="btn primary" id="oauthContinue">Sudah izin, lanjutkan</button>
+      </div>
+    </div>
+
+    <ol id="steps" class="steps"></ol>
+    <div id="progressWrap" class="progress hidden"><div id="progressBar"></div></div>
+
+    <div id="results" class="results hidden"></div>
+
+    <details id="logDetails">
+      <summary>Log proses</summary>
+      <pre id="log" class="log"></pre>
+    </details>
+  </div>
+</section>
+
+<!-- ============================ KAMUS ============================ -->
+<section id="tab-kamus" class="tabpane">
+  <div class="card">
+    <div class="card-head">
+      <h2>Kamus Pelafalan</h2>
+      <div class="seg">
+        <button class="segbtn active" data-kind="word">Kata / Singkatan</button>
+        <button class="segbtn" data-kind="phrase">Frasa</button>
+        <button class="segbtn" data-kind="etaling">E-taling (é)</button>
+      </div>
+    </div>
+    <p class="muted small" id="lexHelp"></p>
+    <div class="row">
+      <input id="lexFilter" placeholder="Cari…">
+      <button class="btn small" id="lexAdd">+ Tambah baris</button>
+      <span class="muted" id="lexCount"></span>
+      <span class="spacer"></span>
+      <button class="btn primary" id="lexSave">Simpan kamus</button>
+    </div>
+    <div class="row">
+      <label class="grow">Uji cepat <input id="lexTest" placeholder="Ketik kalimat untuk melihat hasil normalisasi…"></label>
+      <button class="btn small" id="lexTestBtn">Uji</button>
+    </div>
+    <div id="lexTestOut" class="muted mono"></div>
+    <div class="tablewrap"><table class="lex"><thead><tr><th>Tulisan</th><th>Dibaca</th><th></th></tr></thead><tbody id="lexBody"></tbody></table></div>
+  </div>
+</section>
+
+<!-- ============================ RIWAYAT ============================ -->
+<section id="tab-riwayat" class="tabpane">
+  <div class="card">
+    <div class="card-head"><h2>Riwayat Render</h2><button class="btn small" id="btnHistRefresh">↻</button></div>
+    <div id="history"></div>
+  </div>
+</section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+# Model weights (tersimpan di Google Drive, jangan masuk Git)
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.bin
+
+# Rekaman suara asli, bank referensi & sampel audio biner
+*.wav
+*.flac
+*.mp3
+*.ogg
+*.m4a
+finetune/raw/
+finetune/raw_flac/
+bank/
+
+# Hasil render Web UI, job runtime, log OAuth & berkas sementara
+out_ui/
+webui/jobs/
+webui/_tmp_preview/
+finetune/_backup_webui/
+*.zip
+*.tar
+*.tar.gz
+*.tar.zst
+*.log
+
+# Python cache & lingkungan lokal
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db

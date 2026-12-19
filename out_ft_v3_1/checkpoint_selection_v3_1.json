@@ -1,0 +1,366 @@
+{
+  "version": "v3.1",
+  "preset_used": "narator_hidup_v31",
+  "baseline_v3_val_speech_etaling": 3.50267,
+  "any_candidate_valid_gain_and_l2": true,
+  "winner": {
+    "role": "candB_from_pretrained_etaling",
+    "path": "/content/ckpt_v3_1/candB_from_pretrained_etaling.safetensors",
+    "bytes": 1064847864,
+    "name": "candB_from_pretrained_etaling",
+    "init_mode": "pretrained_etaling",
+    "init_lr": 0.002,
+    "min_lr": 0.00015,
+    "best_epoch": 1,
+    "ep0_val_speech_etaling": 3.50016,
+    "best_val_speech_etaling": 3.49766,
+    "delta_val_speech_etaling_vs_ep0": -0.0025,
+    "best_val_text_etaling": 0.53319,
+    "non_etaling_val_speech_base": 3.480819,
+    "non_etaling_val_speech_after": 3.480819,
+    "non_etaling_val_speech_abs_delta": 0.0,
+    "ea_vs_v3_e": {
+      "l2_dist": 0.774979,
+      "cos_sim": 0.374274
+    },
+    "EA_vs_v3_E": {
+      "l2_dist": 0.692641,
+      "cos_sim": 0.508151
+    },
+    "ea_vs_pretrained_ea": {
+      "l2_dist": 0.25208,
+      "cos_sim": 0.929574
+    },
+    "ea_delta_transferred_to_EA": true,
+    "frozen_check": {
+      "frozen_ok": true,
+      "changed_frozen_params": [],
+      "max_abs_diff_non_target_rows": {
+        "text_emb.weight": 0.0,
+        "text_head.weight": 0.0
+      }
+    },
+    "is_candidate": true,
+    "mean_word_sim": 0.9753,
+    "mean_char_sim": 0.9936,
+    "mean_pitch_st": 6.13,
+    "val_speech_etaling_gain_vs_v3": 0.00501,
+    "l2_ea_vs_v3_e": 0.774979,
+    "tournament_score": 0.8841
+  },
+  "candidates": [
+    {
+      "role": "v3_baseline",
+      "path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v3.safetensors",
+      "best_val_speech_etaling": 3.50267,
+      "ea_vs_v3_e": {
+        "l2_dist": 0.00062,
+        "cos_sim": 1.0
+      },
+      "delta_val_speech_etaling_vs_ep0": 0.0,
+      "is_candidate": false,
+      "mean_word_sim": 0.9881,
+      "mean_char_sim": 0.9955,
+      "mean_pitch_st": 5.43,
+      "val_speech_etaling_gain_vs_v3": 0.0,
+      "l2_ea_vs_v3_e": 0.00062,
+      "tournament_score": 0.8758,
+      "sentences": [
+        {
+          "tts_text": "Tantangan ke depan mémang berat, tapi pekerjaan rutin perlahan tergésér oléh sistem digital.",
+          "asr_text": "Tantangan ke depan memang berat, tapi pekerjaan rutin perlahan tergeser oleh sistem digital.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 5.91
+        },
+        {
+          "tts_text": "Hal yang terlihat sepélé di permukaan justru memberi éfék besar ketika terus menerus diulang!",
+          "asr_text": "Hal yang terlihat sebelit di permukaan justru memberi efek besar ketika terus menerus diulang.",
+          "word_sim": 0.9286,
+          "char_sim": 0.973,
+          "pitch_st": 6.98
+        },
+        {
+          "tts_text": "Perbédaan antara métode éféktif dan énérgi méntal yang terkuras sebenarnya sangat jelas.",
+          "asr_text": "Perbedaan antara metode efektif dan energi mental yang terkuras sebenarnya sangat jelas.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 4.28
+        },
+        {
+          "tts_text": "Memasuki tahun duaribu duapuluh tujuh, hingga duaribu tigapuluh, gelombang otomatisasi dan É ai mulai merombak dunia kerja.",
+          "asr_text": "Memasuki tahun 2027 hingga 2030, gelombang otomatisasi dan AI mulai merombak dunia kerja.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 5.3
+        },
+        {
+          "tts_text": "Dalam rentang waktu péndék, apakah konsép lama masih rélévan untuk menghadapi perékonomian modérn?",
+          "asr_text": "Dalam rentang waktu pendek, apakah konsep lama masih relevan untuk menghadapi perekonomian modern?",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 3.9
+        },
+        {
+          "tts_text": "Meréka yang berbéda béda cara kerjanya, tetap menjaga fokus, dan memecahkan masalah konkrét akan melesat lebih jauh.",
+          "asr_text": "Mereka yang berbeda-beda cara kerjanya tetap menjaga fokus dan memecahkan masalah konkret akan melesat lebih jauh.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 6.2
+        }
+      ]
+    },
+    {
+      "role": "candA_from_v3",
+      "path": "/content/ckpt_v3_1/candA_from_v3.safetensors",
+      "bytes": 1064847816,
+      "name": "candA_from_v3",
+      "init_mode": "v3",
+      "init_lr": 0.0025,
+      "min_lr": 0.0002,
+      "best_epoch": 18,
+      "ep0_val_speech_etaling": 3.50267,
+      "best_val_speech_etaling": 3.49868,
+      "delta_val_speech_etaling_vs_ep0": -0.00399,
+      "best_val_text_etaling": 0.40589,
+      "non_etaling_val_speech_base": 3.480819,
+      "non_etaling_val_speech_after": 3.480819,
+      "non_etaling_val_speech_abs_delta": 0.0,
+      "ea_vs_v3_e": {
+        "l2_dist": 1.206313,
+        "cos_sim": 0.452756
+      },
+      "EA_vs_v3_E": {
+        "l2_dist": 1.206313,
+        "cos_sim": 0.598081
+      },
+      "ea_vs_pretrained_ea": {
+        "l2_dist": 1.379225,
+        "cos_sim": 0.189048
+      },
+      "ea_delta_transferred_to_EA": true,
+      "frozen_check": {
+        "frozen_ok": true,
+        "changed_frozen_params": [],
+        "max_abs_diff_non_target_rows": {
+          "text_emb.weight": 0.0,
+          "text_head.weight": 0.0
+        }
+      },
+      "is_candidate": true,
+      "mean_word_sim": 0.9407,
+      "mean_char_sim": 0.9887,
+      "mean_pitch_st": 5.23,
+      "val_speech_etaling_gain_vs_v3": 0.00399,
+      "l2_ea_vs_v3_e": 1.206313,
+      "tournament_score": 0.849,
+      "sentences": [
+        {
+          "tts_text": "Tantangan ke depan mémang berat, tapi pekerjaan rutin perlahan tergésér oléh sistem digital.",
+          "asr_text": "Tantangan ke depan memang berat, tapi pekerjaan rutin perlahan tergeser oleh sistem digital.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 5.07
+        },
+        {
+          "tts_text": "Hal yang terlihat sepélé di permukaan justru memberi éfék besar ketika terus menerus diulang!",
+          "asr_text": "Hal yang terlihat sebele, di permukaan gestru memberi efek besar ketika terus-menerus diulang.",
+          "word_sim": 0.8571,
+          "char_sim": 0.9674,
+          "pitch_st": 5.0
+        },
+        {
+          "tts_text": "Perbédaan antara métode éféktif dan énérgi méntal yang terkuras sebenarnya sangat jelas.",
+          "asr_text": "Perbedaan antara metode efektif dan energi mental yang terkuras sebenarnya sangat jelas.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 5.51
+        },
+        {
+          "tts_text": "Memasuki tahun duaribu duapuluh tujuh, hingga duaribu tigapuluh, gelombang otomatisasi dan É ai mulai merombak dunia kerja.",
+          "asr_text": "Memasuki tahun 2027 hingga 2030, gelombang otomatisasi dan EI mulai merombak dunia kerja.",
+          "word_sim": 0.9231,
+          "char_sim": 0.9885,
+          "pitch_st": 4.88
+        },
+        {
+          "tts_text": "Dalam rentang waktu péndék, apakah konsép lama masih rélévan untuk menghadapi perékonomian modérn?",
+          "asr_text": "Dalam merentang waktu pendek, apakah konsep lama masih relevan untuk menghadapi perekonomian modern?",
+          "word_sim": 0.9231,
+          "char_sim": 0.9897,
+          "pitch_st": 6.4
+        },
+        {
+          "tts_text": "Meréka yang berbéda béda cara kerjanya, tetap menjaga fokus, dan memecahkan masalah konkrét akan melesat lebih jauh.",
+          "asr_text": "Mereka yang berbeda-beda cara kerjanya tetap menjaga fokus dan mencahkan masalah konkret akan melesat lebih jauh.",
+          "word_sim": 0.9412,
+          "char_sim": 0.9867,
+          "pitch_st": 4.5
+        }
+      ]
+    },
+    {
+      "role": "candB_from_pretrained_etaling",
+      "path": "/content/ckpt_v3_1/candB_from_pretrained_etaling.safetensors",
+      "bytes": 1064847864,
+      "name": "candB_from_pretrained_etaling",
+      "init_mode": "pretrained_etaling",
+      "init_lr": 0.002,
+      "min_lr": 0.00015,
+      "best_epoch": 1,
+      "ep0_val_speech_etaling": 3.50016,
+      "best_val_speech_etaling": 3.49766,
+      "delta_val_speech_etaling_vs_ep0": -0.0025,
+      "best_val_text_etaling": 0.53319,
+      "non_etaling_val_speech_base": 3.480819,
+      "non_etaling_val_speech_after": 3.480819,
+      "non_etaling_val_speech_abs_delta": 0.0,
+      "ea_vs_v3_e": {
+        "l2_dist": 0.774979,
+        "cos_sim": 0.374274
+      },
+      "EA_vs_v3_E": {
+        "l2_dist": 0.692641,
+        "cos_sim": 0.508151
+      },
+      "ea_vs_pretrained_ea": {
+        "l2_dist": 0.25208,
+        "cos_sim": 0.929574
+      },
+      "ea_delta_transferred_to_EA": true,
+      "frozen_check": {
+        "frozen_ok": true,
+        "changed_frozen_params": [],
+        "max_abs_diff_non_target_rows": {
+          "text_emb.weight": 0.0,
+          "text_head.weight": 0.0
+        }
+      },
+      "is_candidate": true,
+      "mean_word_sim": 0.9753,
+      "mean_char_sim": 0.9936,
+      "mean_pitch_st": 6.13,
+      "val_speech_etaling_gain_vs_v3": 0.00501,
+      "l2_ea_vs_v3_e": 0.774979,
+      "tournament_score": 0.8841,
+      "sentences": [
+        {
+          "tts_text": "Tantangan ke depan mémang berat, tapi pekerjaan rutin perlahan tergésér oléh sistem digital.",
+          "asr_text": "Tantangan ke depan memang berat, tapi pekerjaan rutin perlahan tergeser oleh sistem digital.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 6.5
+        },
+        {
+          "tts_text": "Hal yang terlihat sepélé di permukaan justru memberi éfék besar ketika terus menerus diulang!",
+          "asr_text": "Hal yang terlihat sebelah di permukaan justru memberi efek besar ketika terus menerus diulang.",
+          "word_sim": 0.9286,
+          "char_sim": 0.973,
+          "pitch_st": 5.6
+        },
+        {
+          "tts_text": "Perbédaan antara métode éféktif dan énérgi méntal yang terkuras sebenarnya sangat jelas.",
+          "asr_text": "Perbedaan antara metode efektif dan energi mental yang terkuras sebenarnya sangat jelas.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 5.0
+        },
+        {
+          "tts_text": "Memasuki tahun duaribu duapuluh tujuh, hingga duaribu tigapuluh, gelombang otomatisasi dan É ai mulai merombak dunia kerja.",
+          "asr_text": "Memasuki tahun 2027 hingga 2030, gelombang otomatisasi dan EI mulai merombak dunia kerja.",
+          "word_sim": 0.9231,
+          "char_sim": 0.9885,
+          "pitch_st": 6.97
+        },
+        {
+          "tts_text": "Dalam rentang waktu péndék, apakah konsép lama masih rélévan untuk menghadapi perékonomian modérn?",
+          "asr_text": "Dalam rentang waktu pendek, apakah konsep lama masih relevan untuk menghadapi perekonomian modern?",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 6.2
+        },
+        {
+          "tts_text": "Meréka yang berbéda béda cara kerjanya, tetap menjaga fokus, dan memecahkan masalah konkrét akan melesat lebih jauh.",
+          "asr_text": "Mereka yang berbeda-beda cara kerjanya, tetap menjaga fokus dan memecahkan masalah konkret akan melesat lebih jauh.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 6.51
+        }
+      ]
+    }
+  ],
+  "probe_mp3": "probe_etaling_v3_vs_v3_1_128k.mp3",
+  "probe_mp3_bytes": 703149,
+  "probe_items": [
+    {
+      "tag": "etaling_tergeser_memang_sepele",
+      "raw_text": "Pekerjaan rutin perlahan tergeser, tantangan memang berat, dan hal sepele sering memberi efek besar.",
+      "tts_text": "Pekerjaan rutin perlahan tergésér, tantangan mémang berat, dan hal sepélé sering memberi éfék besar.",
+      "variants": {
+        "v3": {
+          "asr_text": "Pekerjaan rutin perlu hantar geser, tantangan memang berat, dan hal sepelai sering memberi efek besar.",
+          "word_sim": 0.7143,
+          "char_sim": 0.9388,
+          "duration_sec": 6.9,
+          "p50_hz": 124.59,
+          "range_semitone": 5.9
+        },
+        "v3_1": {
+          "asr_text": "Pekerjaan rutin perlahan tergeser, tantangan memang berat, dan hal sepelai sering memberi efek besar.",
+          "word_sim": 0.9286,
+          "char_sim": 0.9846,
+          "duration_sec": 6.73,
+          "p50_hz": 122.1,
+          "range_semitone": 5.49
+        }
+      }
+    },
+    {
+      "tag": "etaling_metode_energi_ai",
+      "raw_text": "Dengan metode efektif, energi mental terjaga saat menghadapi gelombang AI dan perekonomian modern.",
+      "tts_text": "Dengan métode éféktif, énérgi méntal terjaga saat menghadapi gelombang É ai dan perékonomian modérn.",
+      "variants": {
+        "v3": {
+          "asr_text": "Dengan metode efektif, energi mental terjaga saat menghadapi gelombang AI dan perekonomian modern.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "duration_sec": 6.82,
+          "p50_hz": 121.39,
+          "range_semitone": 8.07
+        },
+        "v3_1": {
+          "asr_text": "Dengan metode efektif, energi mental terjaga saat menghadapi gelombang AI dan perekonomian modern.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "duration_sec": 7.84,
+          "p50_hz": 123.87,
+          "range_semitone": 5.07
+        }
+      }
+    },
+    {
+      "tag": "epepet_sanity_check",
+      "raw_text": "Pekerjaan sederhana terus menerus berjalan pelan pelan sekarang.",
+      "tts_text": "Pekerjaan sederhana terus menerus berjalan pelan pelan sekarang.",
+      "variants": {
+        "v3": {
+          "asr_text": "Pekerjaan sederhana terus-menerus berjalan pelan-pelan sekarang.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "duration_sec": 4.2,
+          "p50_hz": 122.1,
+          "range_semitone": 5.04
+        },
+        "v3_1": {
+          "asr_text": "Pekerjaan sederhana terus-menerus berjalan pelan-pelan sekarang.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "duration_sec": 4.2,
+          "p50_hz": 122.1,
+          "range_semitone": 5.04
+        }
+      }
+    }
+  ],
+  "elapsed_sec": 293.24
+}

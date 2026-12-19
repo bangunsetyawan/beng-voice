@@ -1,0 +1,321 @@
+{
+  "version": "v2",
+  "total_raw_files": 12,
+  "total_raw_duration_sec": 2011.69,
+  "total_raw_duration_min": 33.53,
+  "kept_clips": 202,
+  "rejected_clips": 22,
+  "kept_duration_sec": 1688.97,
+  "kept_duration_min": 28.15,
+  "style_breakdown": {
+    "tenang": {
+      "clips": 30,
+      "duration_sec": 231.63
+    },
+    "natural": {
+      "clips": 145,
+      "duration_sec": 1227.37
+    },
+    "tanya": {
+      "clips": 7,
+      "duration_sec": 59.9
+    },
+    "tegas": {
+      "clips": 20,
+      "duration_sec": 170.07
+    }
+  },
+  "phonetic_coverage": {
+    "v2_phonetic_clips": 68,
+    "v2_phonetic_sec": 584.31,
+    "has_e_focus": 31,
+    "has_o_focus": 38,
+    "has_reduplication": 59,
+    "has_question": 9,
+    "has_exclamation": 0
+  },
+  "wpm_stats": {
+    "min": 66.1,
+    "median": 103.6,
+    "max": 161.3
+  },
+  "per_source": {
+    "bagian1.flac": {
+      "style_rule": "natural",
+      "raw_sec": 208.99,
+      "kept": 20,
+      "rejected": 2
+    },
+    "bagian2.flac": {
+      "style_rule": "tenang",
+      "raw_sec": 160.08,
+      "kept": 18,
+      "rejected": 1
+    },
+    "bagian3.flac": {
+      "style_rule": "tegas",
+      "raw_sec": 145.55,
+      "kept": 15,
+      "rejected": 0
+    },
+    "bagian4.flac": {
+      "style_rule": "natural",
+      "raw_sec": 167.69,
+      "kept": 19,
+      "rejected": 1
+    },
+    "bagian5.flac": {
+      "style_rule": "natural",
+      "raw_sec": 168.03,
+      "kept": 16,
+      "rejected": 4
+    },
+    "bagian6-8.flac": {
+      "style_rule": "auto_v2",
+      "raw_sec": 710.75,
+      "kept": 68,
+      "rejected": 9
+    },
+    "suarabeng-bonus.flac": {
+      "style_rule": "natural",
+      "raw_sec": 174.19,
+      "kept": 16,
+      "rejected": 3
+    },
+    "suarabeng-natual.flac": {
+      "style_rule": "natural",
+      "raw_sec": 41.46,
+      "kept": 4,
+      "rejected": 1
+    },
+    "suarabeng-tenang.flac": {
+      "style_rule": "tenang",
+      "raw_sec": 39.86,
+      "kept": 5,
+      "rejected": 0
+    },
+    "suarabeng-tegas.flac": {
+      "style_rule": "tegas",
+      "raw_sec": 43.62,
+      "kept": 5,
+      "rejected": 0
+    },
+    "suarabeng2.flac": {
+      "style_rule": "natural",
+      "raw_sec": 81.42,
+      "kept": 9,
+      "rejected": 0
+    },
+    "suarabeng.flac": {
+      "style_rule": "natural",
+      "raw_sec": 70.05,
+      "kept": 7,
+      "rejected": 1
+    }
+  },
+  "sample_v2_transcripts": [
+    {
+      "id": "utt_0089",
+      "style": "natural",
+      "dur": 10.67,
+      "wpm": 90.0,
+      "raw_text": "Sesekali ada baiknya kita berhenti sejenak dan memeriksa kebiasaan kecil yang terjadi terus-menerus dalam keseharian,",
+      "text": "Sesekali ada baiknya kita berhenti sejenak dan memeriksa kebiasaan kecil yang terjadi terus menerus dalam keseharian,"
+    },
+    {
+      "id": "utt_0090",
+      "style": "natural",
+      "dur": 11.56,
+      "wpm": 93.4,
+      "raw_text": "seringkali hal yang terlihat sepele di permukaan justru memberi efek besar ketika diulang berkali-kali dalam jangka panjang.",
+      "text": "seringkali hal yang terlihat sepele di permukaan justru memberi efek besar ketika diulang berkali kali dalam jangka panjang."
+    },
+    {
+      "id": "utt_0091",
+      "style": "natural",
+      "dur": 9.196,
+      "wpm": 84.8,
+      "raw_text": "Perbedaan antara metode yang efektif dan metode yang sekedar melelahkan sebenarnya sangat sederhana.",
+      "text": "Perbedaan antara metode yang efektif dan metode yang sekedar melelahkan sebenarnya sangat sederhana."
+    },
+    {
+      "id": "utt_0092",
+      "style": "natural",
+      "dur": 7.192,
+      "wpm": 91.8,
+      "raw_text": "Orang yang bekerja tergesa-gesa cenderung mengejar segala sesuatu secara serentak",
+      "text": "Orang yang bekerja tergesa gesa cenderung mengejar segala sesuatu secara serentak"
+    },
+    {
+      "id": "utt_0093",
+      "style": "natural",
+      "dur": 5.72,
+      "wpm": 83.9,
+      "raw_text": "sampai energi mentalnya terkuras habis sebelum sore tiba.",
+      "text": "sampai energi mentalnya terkuras habis sebelum sore tiba."
+    },
+    {
+      "id": "utt_0094",
+      "style": "natural",
+      "dur": 8.372,
+      "wpm": 86.0,
+      "raw_text": "Sementara itu, mereka yang menata sistem kerja secara pelan-pelan dan berurutan",
+      "text": "Sementara itu, mereka yang menata sistem kerja secara pelan pelan dan berurutan"
+    },
+    {
+      "id": "utt_0095",
+      "style": "natural",
+      "dur": 8.344,
+      "wpm": 79.1,
+      "raw_text": "justru mampu menjaga ketenangan serta ketelitian hingga pekerjaan benar-benar selesai.",
+      "text": "justru mampu menjaga ketenangan serta ketelitian hingga pekerjaan benar benar selesai."
+    },
+    {
+      "id": "utt_0096",
+      "style": "natural",
+      "dur": 7.706,
+      "wpm": 85.6,
+      "raw_text": "Dalam berbagai penelitian modern, para peneliti menemukan pola yang berbeda-beda",
+      "text": "Dalam berbagai penelitian modern, para peneliti menemukan pola yang berbeda beda"
+    },
+    {
+      "id": "utt_0097",
+      "style": "natural",
+      "dur": 4.65,
+      "wpm": 90.3,
+      "raw_text": "pada suatu atau pada setiap kelompok usia.",
+      "text": "pada suatu atau pada setiap kelompok usia."
+    },
+    {
+      "id": "utt_0098",
+      "style": "natural",
+      "dur": 12.91,
+      "wpm": 79.0,
+      "raw_text": "Namun, satu benang merah terus muncul berulang-ulang, yaitu otak manusia bekerja jauh lebih peka ketika fokus",
+      "text": "Namun, satu benang merah terus muncul berulang ulang, yaitu otak manusia bekerja jauh lebih peka ketika fokus"
+    },
+    {
+      "id": "utt_0099",
+      "style": "natural",
+      "dur": 6.56,
+      "wpm": 100.6,
+      "raw_text": "diarahkan pada satu tema dan rentang waktu yang pendek dan terukur.",
+      "text": "diarahkan pada satu tema dan rentang waktu yang pendek dan terukur."
+    },
+    {
+      "id": "utt_0100",
+      "style": "natural",
+      "dur": 9.162,
+      "wpm": 91.7,
+      "raw_text": "Coba perhatikan bedanya secara langsung ketika sebuah meja kerja dipenuhi benda yang tidak relevan.",
+      "text": "Coba perhatikan bedanya secara langsung ketika sebuah meja kerja dipenuhi benda yang tidak relevan."
+    }
+  ],
+  "rejected_samples": [
+    {
+      "source": "bagian1.flac",
+      "style": "natural",
+      "reason": "wpm_44.8",
+      "dur": 12.05,
+      "text": "Mengapa hal ini bisa terjadi? Karena setiap kali perhatian"
+    },
+    {
+      "source": "bagian1.flac",
+      "style": "natural",
+      "reason": "duration_0.24s",
+      "dur": 0.24,
+      "text": "Terima kasih telah menonton!"
+    },
+    {
+      "source": "bagian2.flac",
+      "style": "tenang",
+      "reason": "wpm_50.0",
+      "dur": 10.79,
+      "text": "namun pada titik inilah sebagian besar orang mulai ragu,"
+    },
+    {
+      "source": "bagian4.flac",
+      "style": "natural",
+      "reason": "duration_0.83s",
+      "dur": 0.83,
+      "text": "kesalahan."
+    },
+    {
+      "source": "bagian5.flac",
+      "style": "natural",
+      "reason": "wpm_39.5",
+      "dur": 6.08,
+      "text": "daripada mengandalkan tekad semata."
+    },
+    {
+      "source": "bagian5.flac",
+      "style": "natural",
+      "reason": "wpm_59.3",
+      "dur": 9.1,
+      "text": "Ada saatnya, langkah perlu dipercepat agar peluang tidak terlewat,"
+    },
+    {
+      "source": "bagian5.flac",
+      "style": "natural",
+      "reason": "wpm_60.7",
+      "dur": 7.91,
+      "text": "Melainkan kebijaksanaan, melainkan bagaimana cara kita dalam kebijaksanaan"
+    },
+    {
+      "source": "bagian5.flac",
+      "style": "natural",
+      "reason": "duration_0.28s",
+      "dur": 0.28,
+      "text": "Sampai jumpa di video selanjutnya."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "style": "natural",
+      "reason": "duration_3.30s",
+      "dur": 3.3,
+      "text": "Alih-alih berpindah-pindah tanpa jeda."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "style": "natural",
+      "reason": "duration_3.02s",
+      "dur": 3.02,
+      "text": "Alih-alih berpindah tanpa jeda."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "style": "natural",
+      "reason": "duration_2.84s",
+      "dur": 2.84,
+      "text": "Sinyal gangguan ke kepala."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "style": "natural",
+      "reason": "wpm_39.8",
+      "dur": 7.54,
+      "text": "langkah yang terlalu bertele-tele."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "style": "natural",
+      "reason": "wpm_38.2",
+      "dur": 6.28,
+      "text": "tekanan psikologisnya turun drastis."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "style": "natural",
+      "reason": "duration_2.12s",
+      "dur": 2.12,
+      "text": "Perlu segera dibenahi."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "style": "natural",
+      "reason": "duration_3.44s",
+      "dur": 3.44,
+      "text": "kemana sebenarnya tenaga itu diarahkan."
+    }
+  ]
+}

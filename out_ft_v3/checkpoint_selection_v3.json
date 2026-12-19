@@ -1,0 +1,177 @@
+{
+  "version": "v3",
+  "winner": {
+    "role": "best_speech",
+    "path": "/content/ckpt_v3/cand_best_speech.safetensors",
+    "epoch": 1,
+    "val_loss_text": 0.40862,
+    "val_loss_speech": 3.51137,
+    "val_loss_total": 3.91999,
+    "val_score": 3.71568,
+    "mean_word_sim": 0.9753,
+    "mean_char_sim": 0.9926,
+    "mean_pitch_st": 5.98,
+    "tournament_score": 0.9826
+  },
+  "candidates": [
+    {
+      "role": "best_score",
+      "path": "/content/ckpt_v3/cand_best_score.safetensors",
+      "epoch": 2,
+      "val_loss_text": 0.39726,
+      "val_loss_speech": 3.51441,
+      "val_loss_total": 3.91167,
+      "val_score": 3.71304,
+      "mean_word_sim": 0.9762,
+      "mean_char_sim": 0.9964,
+      "mean_pitch_st": 5.49,
+      "tournament_score": 0.9762,
+      "sentences": [
+        {
+          "tts_text": "Tantangan ke depan mémang berat, tapi pekerjaan rutin perlahan tergésér oléh sistem digital.",
+          "asr_text": "Tantangan ke depan memang berat, tapi pekerjaan rutin perlahan tergeser oleh sistem digital.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 5.52
+        },
+        {
+          "tts_text": "Hal yang terlihat sepélé di permukaan justru memberi éfék besar ketika terus menerus diulang!",
+          "asr_text": "Gali yang terlihat seple di permukaan justru memberi efek besar ketika terus menerus diulang.",
+          "word_sim": 0.8571,
+          "char_sim": 0.9783,
+          "pitch_st": 5.3
+        },
+        {
+          "tts_text": "Perbédaan antara métode éféktif dan énérgi méntal yang terkuras sebenarnya sangat jelas.",
+          "asr_text": "Perbedaan antara metode efektif dan energi mental yang terkuras sebenarnya sangat jelas.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 6.9
+        },
+        {
+          "tts_text": "Memasuki tahun duaribu duapuluh tujuh hingga duaribu tigapuluh, gelombang otomatisasi dan É ai mulai merombak dunia kerja.",
+          "asr_text": "Memasuki tahun 2027 hingga 2030, gelombang otomatisasi dan AI mulai merombak dunia kerja.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 5.6
+        },
+        {
+          "tts_text": "Dalam rentang waktu péndék, apakah konsép lama masih rélévan untuk menghadapi perubahan ékonomi?",
+          "asr_text": "Dalam rentang waktu pendek, apakah konsep lama masih relevan untuk menghadapi perubahan ekonomi?",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 4.83
+        },
+        {
+          "tts_text": "Meréka yang berhenti mengeluh, menjaga fokus, dan memecahkan masalah konkrét akan melesat lebih jauh.",
+          "asr_text": "Mereka yang berhenti mengeluh, menjaga fokus, dan memecahkan masalah konkret akan melesat lebih jauh.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 4.8
+        }
+      ]
+    },
+    {
+      "role": "best_speech",
+      "path": "/content/ckpt_v3/cand_best_speech.safetensors",
+      "epoch": 1,
+      "val_loss_text": 0.40862,
+      "val_loss_speech": 3.51137,
+      "val_loss_total": 3.91999,
+      "val_score": 3.71568,
+      "mean_word_sim": 0.9753,
+      "mean_char_sim": 0.9926,
+      "mean_pitch_st": 5.98,
+      "tournament_score": 0.9826,
+      "sentences": [
+        {
+          "tts_text": "Tantangan ke depan mémang berat, tapi pekerjaan rutin perlahan tergésér oléh sistem digital.",
+          "asr_text": "Tantangan ke depan memang berat, tapi pekerjaan rutin perlahan tergeser oleh sistem digital.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 8.28
+        },
+        {
+          "tts_text": "Hal yang terlihat sepélé di permukaan justru memberi éfék besar ketika terus menerus diulang!",
+          "asr_text": "Hal yang terlihat sebeli di permukaan justru memberi efek besar ketika terus menerus diulang.",
+          "word_sim": 0.9286,
+          "char_sim": 0.9783,
+          "pitch_st": 6.1
+        },
+        {
+          "tts_text": "Perbédaan antara métode éféktif dan énérgi méntal yang terkuras sebenarnya sangat jelas.",
+          "asr_text": "Perbedaan antara metode efektif dan energi mental yang terkuras sebenarnya sangat jelas.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 6.18
+        },
+        {
+          "tts_text": "Memasuki tahun duaribu duapuluh tujuh hingga duaribu tigapuluh, gelombang otomatisasi dan É ai mulai merombak dunia kerja.",
+          "asr_text": "Memasuki tahun 2027 hingga 2030, gelombang otomatisasi dan BEEI mulai merombak dunia kerja.",
+          "word_sim": 0.9231,
+          "char_sim": 0.9773,
+          "pitch_st": 5.39
+        },
+        {
+          "tts_text": "Dalam rentang waktu péndék, apakah konsép lama masih rélévan untuk menghadapi perubahan ékonomi?",
+          "asr_text": "Dalam rentang waktu pendek, apakah konsep lama masih relevan untuk menghadapi perubahan ekonomi?",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 5.6
+        },
+        {
+          "tts_text": "Meréka yang berhenti mengeluh, menjaga fokus, dan memecahkan masalah konkrét akan melesat lebih jauh.",
+          "asr_text": "Mereka yang berhenti mengeluh, menjaga fokus, dan memecahkan masalah konkret akan melesat lebih jauh.",
+          "word_sim": 1.0,
+          "char_sim": 1.0,
+          "pitch_st": 4.32
+        }
+      ]
+    }
+  ],
+  "probe_mp3": "probe_etaling_ai_v3_128k.mp3",
+  "probe_mp3_bytes": 429357,
+  "probe_items": [
+    {
+      "tag": "ai_E_ai",
+      "tts_text": "Gelombang otomatisasi dan É ai mulai merombak dunia kerja.",
+      "asr_text": "Gelombang otomatisasi dan AI mulai merombak dunia kerja.",
+      "word_sim": 1.0,
+      "char_sim": 1.0,
+      "duration_sec": 4.24,
+      "p50_hz": 131.62,
+      "range_semitone": 7.1
+    },
+    {
+      "tag": "ai_Ey_Ai",
+      "tts_text": "Gelombang otomatisasi dan Éy Ai mulai merombak dunia kerja.",
+      "asr_text": "Gelombang otomatisasi dan AI mulai merombak dunia kerja.",
+      "word_sim": 1.0,
+      "char_sim": 1.0,
+      "duration_sec": 4.2,
+      "p50_hz": 122.45,
+      "range_semitone": 5.28
+    },
+    {
+      "tag": "etaling_memang_tergeser",
+      "tts_text": "Tantangan ke depan mémang berat, pekerjaan rutin perlahan tergésér, dan hal sepélé sering memberi éfék besar.",
+      "asr_text": "Tantangan ke depan memang berat, pekerjaan rutin perlahan tergeser, dan hal sepulih sering memberi efek besar.",
+      "word_sim": 0.9375,
+      "char_sim": 0.9765,
+      "duration_sec": 7.45,
+      "p50_hz": 130.86,
+      "range_semitone": 5.0
+    },
+    {
+      "tag": "etaling_metode_energi",
+      "tts_text": "Memasuki tahun duaribu duapuluh tujuh hingga duaribu tigapuluh, métode éféktif dan énérgi méntal menentukan hasil.",
+      "asr_text": "Memasuki tahun 2027 hingga 2030, metode efektif dan energi mental menentukan hasil.",
+      "word_sim": 1.0,
+      "char_sim": 1.0,
+      "duration_sec": 7.88,
+      "p50_hz": 120.0,
+      "range_semitone": 6.56
+    }
+  ],
+  "elapsed_sec": 208.18
+}

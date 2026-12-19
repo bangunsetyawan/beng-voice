@@ -1,0 +1,90 @@
+{
+  "text_chunks": [
+    "Teman-teman, coba perhatikan satu hal yang sering luput dari keseharian kita: hampir semua keputusan penting justru diambil saat kita sedang lelah dan terburu-buru.",
+    "Padahal, kalau kita mau memberi jeda sebentar saja, cara pandang kita berubah total — dan hasilnya jauh lebih jernih dari yang kita kira."
+  ],
+  "full_text": "Teman-teman, coba perhatikan satu hal yang sering luput dari keseharian kita: hampir semua keputusan penting justru diambil saat kita sedang lelah dan terburu-buru. Padahal, kalau kita mau memberi jeda sebentar saja, cara pandang kita berubah total — dan hasilnya jauh lebih jernih dari yang kita kira.",
+  "comparison_mp3": "ABC_perbandingan_64k.mp3",
+  "comparison_mp3_bytes": 550893,
+  "elapsed_sec": 217.68,
+  "styles": [
+    {
+      "id": "A_tenang",
+      "label": "A - Tenang (Reflektif / Santai)",
+      "exaggeration": 0.35,
+      "cfg_weight": 0.32,
+      "temperature": 0.72,
+      "pause_sec": 0.55,
+      "wav_file": "A_tenang.wav",
+      "mp3_file": "A_tenang_64k.mp3",
+      "mp3_bytes": 198957,
+      "duration_sec": 24.79,
+      "wpm": 113.8,
+      "gen_time_sec": 42.76,
+      "asr_text": "Teman-teman, coba perhatikan satu hal yang sering luput dari keseharian kita. Hampir semua keputusan penting justru diambil saat kita sedang lelah dan terburu-buru. Padahal, kalau kita mau memberi jidah sebentar saja, cara pandang kita berubah total, dan hasilnya jauh lebih jernih dari yang kita kira.",
+      "char_similarity": 0.9881,
+      "word_similarity": 0.9787,
+      "pitch": {
+        "duration_sec": 24.79,
+        "p10_hz": 106.29,
+        "p50_hz": 118.62,
+        "p90_hz": 142.7,
+        "range_semitone": 5.1
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    },
+    {
+      "id": "B_natural",
+      "label": "B - Natural (Ngobrol Hangat)",
+      "exaggeration": 0.52,
+      "cfg_weight": 0.5,
+      "temperature": 0.8,
+      "pause_sec": 0.38,
+      "wav_file": "B_natural.wav",
+      "mp3_file": "B_natural_64k.mp3",
+      "mp3_bytes": 172653,
+      "duration_sec": 21.5,
+      "wpm": 131.2,
+      "gen_time_sec": 21.5,
+      "asr_text": "Teman-teman, coba perhatikan satu hal yang sering luput dari keseharian kita. Hampir semua keputusan penting justru diambil saat kita sedanglah dan terburu-buru. Padahal, kalau kita mau menggeri jidah sebentar saja, cara pandang kita berubah total dan hasilnya jauh lebih jernih dari yang kita kira.",
+      "char_similarity": 0.8007,
+      "word_similarity": 0.9149,
+      "pitch": {
+        "duration_sec": 21.5,
+        "p10_hz": 106.29,
+        "p50_hz": 122.1,
+        "p90_hz": 141.88,
+        "range_semitone": 5.0
+      },
+      "pass_asr_085": false,
+      "pass_pitch_5st": true
+    },
+    {
+      "id": "C_tegas",
+      "label": "C - Tegas (Hook / Penekanan Kuat)",
+      "exaggeration": 0.75,
+      "cfg_weight": 0.62,
+      "temperature": 0.85,
+      "pause_sec": 0.25,
+      "wav_file": "C_tegas.wav",
+      "mp3_file": "C_tegas_64k.mp3",
+      "mp3_bytes": 161517,
+      "duration_sec": 20.09,
+      "wpm": 140.4,
+      "gen_time_sec": 19.89,
+      "asr_text": "Teman-teman, coba perhatikan satu hal yang sering luput dari keseharian kita. Hampir semua keputusan penting justru diambil saat kita sedang lah dan terburu-buru. Padahal, kalau kita mau memberi jeda sebentar saja, cara pandang kita berubah total, dan hasilnya jauh lebih jernih dari yang kita kira.",
+      "char_similarity": 0.9966,
+      "word_similarity": 0.9787,
+      "pitch": {
+        "duration_sec": 20.09,
+        "p10_hz": 107.53,
+        "p50_hz": 123.52,
+        "p90_hz": 143.53,
+        "range_semitone": 5.0
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    }
+  ]
+}

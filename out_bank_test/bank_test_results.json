@@ -1,0 +1,165 @@
+{
+  "ref_baselines": {
+    "tenang": {
+      "duration_sec": 11.3,
+      "p10_hz": 99.75,
+      "p50_hz": 108.15,
+      "p90_hz": 134.7,
+      "range_semitone": 5.2
+    },
+    "natural": {
+      "duration_sec": 10.4,
+      "p10_hz": 104.47,
+      "p50_hz": 119.65,
+      "p90_hz": 148.59,
+      "range_semitone": 6.1
+    },
+    "tegas": {
+      "duration_sec": 10.6,
+      "p10_hz": 106.91,
+      "p50_hz": 124.23,
+      "p90_hz": 160.18,
+      "range_semitone": 7.0
+    }
+  },
+  "mini_narration_mp3": "mini_narasi_3gaya_64k.mp3",
+  "mini_narration_mp3_bytes": 347565,
+  "comparison_3ref_mp3": "perbandingan_3ref_64k.mp3",
+  "comparison_3ref_mp3_bytes": 217197,
+  "compare_text": "Kalau kita mau berhenti sejenak dan melihat polanya dengan jernih, keputusan yang kita ambil hari ini bakal jauh lebih matang.",
+  "elapsed_sec": 208.03,
+  "mini_segments": [
+    {
+      "index": 1,
+      "style": "tegas",
+      "text": "Halo teman-teman! Pernah nggak merasa kita sudah sibuk dari pagi sampai malam, tapi hasilnya tetap terasa jalan di tempat?",
+      "wav_file": "seg_01_tegas.wav",
+      "duration_sec": 7.92,
+      "asr_text": "Halo teman-teman, pernah agak merasa kita sudah sibuk dari pagi sampai malam, tapi hasilnya tetap terasa jalan di tempat?",
+      "char_similarity": 0.9873,
+      "word_similarity": 0.95,
+      "pitch": {
+        "duration_sec": 7.92,
+        "p10_hz": 102.85,
+        "p50_hz": 113.92,
+        "p90_hz": 159.26,
+        "range_semitone": 7.57
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    },
+    {
+      "index": 2,
+      "style": "natural",
+      "text": "Biasanya, penyebabnya bukan karena kita kurang berusaha. Sering kali kita cuma terlalu banyak menumpuk rencana, tanpa benar-benar menuntaskan satu hal paling penting lebih dulu.",
+      "wav_file": "seg_02_natural.wav",
+      "duration_sec": 12.04,
+      "asr_text": "Biasanya, penyebabnya bukan karena kita kurang berusaha, seringkali kita cuma terlalu banyak menumpuk rencana tanpa benar-benar menuntaskan satu hal paling penting lebih dulu.",
+      "char_similarity": 0.9971,
+      "word_similarity": 0.92,
+      "pitch": {
+        "duration_sec": 12.04,
+        "p10_hz": 106.29,
+        "p50_hz": 122.1,
+        "p90_hz": 138.0,
+        "range_semitone": 4.52
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": false
+    },
+    {
+      "index": 3,
+      "style": "tenang",
+      "text": "Coba pelankan ritmenya sebentar saja. Tarik napas, rapikan prioritas, dan beri ruang bagi diri sendiri untuk bekerja dengan kepala yang lebih jernih.",
+      "wav_file": "seg_03_tenang.wav",
+      "duration_sec": 10.64,
+      "asr_text": "Coba pelangkan ritmennya sebentar saja. Tarik nafas, rapikan prioritas, dan beri ruang bagi diri sendiri untuk bekerja dengan kepala yang lebih jernih.",
+      "char_similarity": 0.9863,
+      "word_similarity": 0.8636,
+      "pitch": {
+        "duration_sec": 10.64,
+        "p10_hz": 102.08,
+        "p50_hz": 117.94,
+        "p90_hz": 133.92,
+        "range_semitone": 4.7
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": false
+    },
+    {
+      "index": 4,
+      "style": "natural",
+      "text": "Kalau teman-teman punya kebiasaan kecil yang paling membantu menjaga fokus setiap hari, silakan tulis di kolom komentar ya — sampai jumpa di pembahasan berikutnya!",
+      "wav_file": "seg_04_natural.wav",
+      "duration_sec": 11.24,
+      "asr_text": "Kalau teman-teman punya kebiasaan kecil yang paling membantu menjaga fokus setiap hari, silakan tulis di kolom komentar ya. Sampai jumpa di pembahasan berikutnya.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "pitch": {
+        "duration_sec": 11.24,
+        "p10_hz": 103.51,
+        "p50_hz": 117.94,
+        "p90_hz": 154.37,
+        "range_semitone": 6.92
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    }
+  ],
+  "comparison_styles": [
+    {
+      "style": "tenang",
+      "wav_file": "cmp_tenang.wav",
+      "duration_sec": 8.12,
+      "wpm": 147.8,
+      "asr_text": "Kalau kita mau berhenti sejenak dan melihat polanya dengan jernih, keputusan yang kita ambil hari ini bakal jauh lebih matang.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "pitch": {
+        "duration_sec": 8.12,
+        "p10_hz": 98.6,
+        "p50_hz": 112.61,
+        "p90_hz": 132.38,
+        "range_semitone": 5.1
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    },
+    {
+      "style": "natural",
+      "wav_file": "cmp_natural.wav",
+      "duration_sec": 8.36,
+      "wpm": 143.5,
+      "asr_text": "Kalau kita mau berhenti sejenak dan melihat polanya dengan jernih, keputusan yang kita ambil hari ini bakal jauh lebih matang.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "pitch": {
+        "duration_sec": 8.36,
+        "p10_hz": 100.33,
+        "p50_hz": 116.58,
+        "p90_hz": 141.88,
+        "range_semitone": 6.0
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    },
+    {
+      "style": "tegas",
+      "wav_file": "cmp_tegas.wav",
+      "duration_sec": 8.2,
+      "wpm": 146.3,
+      "asr_text": "Kalau kita mau berhenti sejenak dan melihat polanya dengan jernih, keputusan yang kita ambil hari ini bakal jauh lebih matang.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "pitch": {
+        "duration_sec": 8.2,
+        "p10_hz": 104.83,
+        "p50_hz": 128.61,
+        "p90_hz": 167.47,
+        "range_semitone": 8.11
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true
+    }
+  ]
+}

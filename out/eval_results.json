@@ -1,0 +1,102 @@
+{
+  "model": "ChatterboxTTS + grandhigh/Chatterbox-TTS-Indonesian (t3_cfg.safetensors)",
+  "params": {
+    "exaggeration": 0.5,
+    "cfg_weight": 0.5,
+    "temperature": 0.8,
+    "pause_sec": 0.35
+  },
+  "ref_wav": "ref-universal.wav",
+  "ref_transcript": "Banyak orang langsung menilai hasil akhir tanpa melihat prosesnya Padahal, jika kita periksa pelan-pelan, kita akan tahu di mana titik macetnya",
+  "ref_pitch": {
+    "duration_sec": 10.68,
+    "voiced_frames": 445,
+    "p10_hz": 104.47,
+    "p50_hz": 117.94,
+    "p90_hz": 149.45,
+    "range_semitone": 6.2
+  },
+  "combined_wav": "gabungan_universal.wav",
+  "combined_mp3": "gabungan_universal_64k.mp3",
+  "combined_mp3_bytes": 320877,
+  "gate_elapsed_sec": 16.16,
+  "all_gates_passed": true,
+  "sentences": [
+    {
+      "index": 1,
+      "target_text": "Halo teman-teman! Pernah nggak merasa hari berjalan begitu cepat, padahal banyak hal kecil yang belum sempat kita syukuri?",
+      "wav_file": "kalimat_01.wav",
+      "asr_text": "Halo teman-teman, pernah nggak merasa hari berjalan begitu cepat, padahal banyak hal kecil yang belum sempat kita syukuri?",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "pitch": {
+        "duration_sec": 8.64,
+        "voiced_frames": 241,
+        "p10_hz": 106.29,
+        "p50_hz": 120.0,
+        "p90_hz": 146.89,
+        "range_semitone": 5.6
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true,
+      "pass_all": true
+    },
+    {
+      "index": 2,
+      "target_text": "Sebenarnya, perubahan besar dalam hidup jarang datang secara tiba-tiba; ia tumbuh dari kebiasaan sederhana yang kita jaga setiap hari.",
+      "wav_file": "kalimat_02.wav",
+      "asr_text": "Sebenarnya, perubahan besar dalam hidup jarang datang secara tiba-tiba. Ia tumbuh dari kebiasaan senderhana yang kita jaga setiap hari.",
+      "char_similarity": 0.9962,
+      "word_similarity": 0.95,
+      "pitch": {
+        "duration_sec": 9.92,
+        "voiced_frames": 311,
+        "p10_hz": 103.86,
+        "p50_hz": 118.62,
+        "p90_hz": 147.74,
+        "range_semitone": 6.1
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true,
+      "pass_all": true
+    },
+    {
+      "index": 3,
+      "target_text": "Ketika pikiran mulai terasa penuh, cobalah berhenti sejenak, tarik napas pelan, lalu fokus pada satu langkah paling penting di depan mata.",
+      "wav_file": "kalimat_03.wav",
+      "asr_text": "Ketika pikiran mulai terasa penuh, cobalah berhenti sejenak, tarik napas pelan, lalu fokus pada satu langkah paling penting di depan mata.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "pitch": {
+        "duration_sec": 9.44,
+        "voiced_frames": 163,
+        "p10_hz": 102.67,
+        "p50_hz": 120.0,
+        "p90_hz": 142.38,
+        "range_semitone": 5.66
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true,
+      "pass_all": true
+    },
+    {
+      "index": 4,
+      "target_text": "Kalau teman-teman punya cara sendiri untuk menjaga semangat tetap stabil, silakan tulis di kolom komentar, ya — sampai jumpa di pembahasan berikutnya!",
+      "wav_file": "kalimat_04.wav",
+      "asr_text": "Kalau teman-teman punya cara sendiri untuk menjaga semangat tetap stabil, silakan tulis di kolom komentar. Ya, sampai jumpa di pembahasan berikutnya.",
+      "char_similarity": 1.0,
+      "word_similarity": 1.0,
+      "pitch": {
+        "duration_sec": 10.96,
+        "voiced_frames": 305,
+        "p10_hz": 105.68,
+        "p50_hz": 124.23,
+        "p90_hz": 157.07,
+        "range_semitone": 6.86
+      },
+      "pass_asr_085": true,
+      "pass_pitch_5st": true,
+      "pass_all": true
+    }
+  ]
+}

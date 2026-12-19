@@ -1,0 +1,166 @@
+{
+  "ffmpeg": "C:\\ffmpeg\\bin\\ffmpeg.EXE",
+  "profiles": {
+    "masterA_jernih_padat": {
+      "label": "Master A — Natural Padat & Jernih",
+      "description": "Padat hangat di dada, artikulasi jernih, desis huruf S halus tanpa mengubah karakter asli.",
+      "filter_chain": "highpass=f=75:p=2,equalizer=f=135:t=q:w=1.1:g=2.8,equalizer=f=320:t=q:w=1.3:g=-1.5,equalizer=f=2800:t=q:w=1.4:g=1.8,deesser=i=0.55:m=0.6:f=0.5:s=o,equalizer=f=6800:t=q:w=1.6:g=-3.5,highshelf=f=9000:t=q:w=0.7:g=-2.5,acompressor=threshold=0.10:ratio=2.8:attack=8:release=110:knee=4:makeup=1.35,alimiter=limit=0.92:attack=3:release=40,loudnorm=I=-14:TP=-1.5:LRA=8"
+    },
+    "masterB_studio_tebal": {
+      "label": "Master B — Studio Dokumenter Tebal",
+      "description": "Lebih tebal dan dekat seperti mic broadcast, artikulasi tegas, huruf S sangat lembut.",
+      "filter_chain": "highpass=f=72:p=2,equalizer=f=130:t=q:w=1.0:g=3.6,equalizer=f=310:t=q:w=1.2:g=-2.2,equalizer=f=2700:t=q:w=1.3:g=2.6,acompressor=threshold=0.0794:ratio=3.5:attack=6:release=95:knee=4:makeup=1.55,deesser=i=0.75:m=0.8:f=0.5:s=o,equalizer=f=6600:t=q:w=1.5:g=-5.5,highshelf=f=8500:t=q:w=0.7:g=-4.5,alimiter=limit=0.90:attack=3:release=40,loudnorm=I=-14:TP=-1.5:LRA=6"
+    }
+  },
+  "audition_clip": {
+    "file": "audisi_mastering_v3_RAW_vs_A_vs_B_128k.mp3",
+    "bytes": 874413,
+    "duration_sec": 54.6,
+    "markers_sec": {
+      "raw_start_sec": 0.0,
+      "masterA_start_sec": 18.7,
+      "masterB_start_sec": 37.4,
+      "gap_sec": 1.5
+    },
+    "markers_mmss": {
+      "raw_start_sec": "0:00",
+      "masterA_start_sec": "0:19",
+      "masterB_start_sec": "0:37"
+    }
+  },
+  "metrics": {
+    "raw": {
+      "file": "tes_tantangan_2027_2030_v3_128k.mp3",
+      "bytes": 1873197,
+      "duration_sec": 117.0,
+      "overall": {
+        "peak_db": -1.55,
+        "rms_db": -17.51,
+        "crest_factor": 6.28,
+        "flat_factor": 0.0
+      },
+      "bands": {
+        "body_80_220Hz": {
+          "peak_db": -8.94,
+          "rms_db": -26.25
+        },
+        "lowmid_220_500Hz": {
+          "peak_db": -3.86,
+          "rms_db": -21.82
+        },
+        "mid_500_2kHz": {
+          "peak_db": -1.69,
+          "rms_db": -21.86
+        },
+        "pres_2k_5kHz": {
+          "peak_db": -3.53,
+          "rms_db": -28.56
+        },
+        "sib_5k_9kHz": {
+          "peak_db": -4.18,
+          "rms_db": -30.33
+        },
+        "air_9k_12kHz": {
+          "peak_db": -9.01,
+          "rms_db": -37.78
+        }
+      }
+    },
+    "masterA_jernih_padat": {
+      "file": "tes_tantangan_2027_2030_v3_masterA_jernih_padat_128k.mp3",
+      "bytes": 1873197,
+      "duration_sec": 117.0,
+      "overall": {
+        "peak_db": -1.61,
+        "rms_db": -16.04,
+        "crest_factor": 5.27,
+        "flat_factor": 0.0
+      },
+      "bands": {
+        "body_80_220Hz": {
+          "peak_db": -6.24,
+          "rms_db": -22.36
+        },
+        "lowmid_220_500Hz": {
+          "peak_db": -4.09,
+          "rms_db": -20.17
+        },
+        "mid_500_2kHz": {
+          "peak_db": -1.54,
+          "rms_db": -21.17
+        },
+        "pres_2k_5kHz": {
+          "peak_db": -3.99,
+          "rms_db": -29.17
+        },
+        "sib_5k_9kHz": {
+          "peak_db": -9.47,
+          "rms_db": -33.5
+        },
+        "air_9k_12kHz": {
+          "peak_db": -11.31,
+          "rms_db": -41.67
+        }
+      }
+    },
+    "masterB_studio_tebal": {
+      "file": "tes_tantangan_2027_2030_v3_masterB_studio_tebal_128k.mp3",
+      "bytes": 1873197,
+      "duration_sec": 117.0,
+      "overall": {
+        "peak_db": -1.73,
+        "rms_db": -15.44,
+        "crest_factor": 4.85,
+        "flat_factor": 0.0
+      },
+      "bands": {
+        "body_80_220Hz": {
+          "peak_db": -5.46,
+          "rms_db": -21.28
+        },
+        "lowmid_220_500Hz": {
+          "peak_db": -3.86,
+          "rms_db": -19.7
+        },
+        "mid_500_2kHz": {
+          "peak_db": -1.83,
+          "rms_db": -20.65
+        },
+        "pres_2k_5kHz": {
+          "peak_db": -4.59,
+          "rms_db": -29.48
+        },
+        "sib_5k_9kHz": {
+          "peak_db": -9.73,
+          "rms_db": -34.95
+        },
+        "air_9k_12kHz": {
+          "peak_db": -16.42,
+          "rms_db": -43.55
+        }
+      }
+    }
+  },
+  "deltas_vs_raw": {
+    "masterA_jernih_padat": {
+      "overall_rms_delta_db": 1.47,
+      "crest_delta": -1.01,
+      "body_rms_delta_db": 3.89,
+      "lowmid_rms_delta_db": 1.65,
+      "pres_rms_delta_db": -0.61,
+      "sib_peak_delta_db": -5.29,
+      "sib_rms_delta_db": -3.17,
+      "air_rms_delta_db": -3.89
+    },
+    "masterB_studio_tebal": {
+      "overall_rms_delta_db": 2.07,
+      "crest_delta": -1.43,
+      "body_rms_delta_db": 4.97,
+      "lowmid_rms_delta_db": 2.12,
+      "pres_rms_delta_db": -0.92,
+      "sib_peak_delta_db": -5.55,
+      "sib_rms_delta_db": -4.62,
+      "air_rms_delta_db": -5.77
+    }
+  }
+}

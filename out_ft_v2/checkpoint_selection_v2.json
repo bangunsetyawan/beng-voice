@@ -1,0 +1,268 @@
+{
+  "winner": {
+    "epoch": 5,
+    "roles": [
+      "best_speech"
+    ],
+    "roles_label": "best_speech",
+    "path": "/content/ckpt_candidates/cand_best_speech.safetensors",
+    "val_loss_text": 2.09197,
+    "val_loss_speech": 3.79827,
+    "val_loss_total": 5.89024,
+    "val_score": 4.84425,
+    "mean_word_similarity": 0.9741,
+    "mean_char_similarity": 0.998,
+    "mean_pitch_st": 5.82,
+    "tournament_score": 0.9785,
+    "sentences": [
+      {
+        "index": 1,
+        "style": "narator",
+        "word_similarity": 1.0,
+        "char_similarity": 1.0,
+        "pitch_st": 7.04,
+        "asr_text": "Pernah enggak? Ya, kita merasa hari berjalan terlalu cepat, padahal perhatian kitalah yang terus terpecah sejak pagi."
+      },
+      {
+        "index": 2,
+        "style": "narator",
+        "word_similarity": 1.0,
+        "char_similarity": 1.0,
+        "pitch_st": 5.94,
+        "asr_text": "Sesekali, coba perhatikan hal-hal sepele yang terjadi terus menerus, perbedaan metode yang efektif dan melelahkan sebenarnya sangat sederhana."
+      },
+      {
+        "index": 3,
+        "style": "narator",
+        "word_similarity": 1.0,
+        "char_similarity": 1.0,
+        "pitch_st": 6.11,
+        "asr_text": "Sebagai contoh nyata, seorang tokoh membangun reputasi yang kokoh lewat proses kontrol dan evaluasi yang berbeda-beda di setiap konteks."
+      },
+      {
+        "index": 4,
+        "style": "tegas",
+        "word_similarity": 0.9,
+        "char_similarity": 0.9961,
+        "pitch_st": 6.4,
+        "asr_text": "Faktanya, tidak sesederhana itu. Rencana sehebat apapun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari."
+      },
+      {
+        "index": 5,
+        "style": "narator",
+        "word_similarity": 0.9444,
+        "char_similarity": 0.9917,
+        "pitch_st": 4.8,
+        "asr_text": "Kalau dipikir-pikir lagi, bukankah kita sering memotong-motong, fokus hanya demi hal sebele yang sebenarnya enggak mendesak?"
+      },
+      {
+        "index": 6,
+        "style": "tenang",
+        "word_similarity": 1.0,
+        "char_similarity": 1.0,
+        "pitch_st": 4.65,
+        "asr_text": "Pada akhirnya, pelankan langkah sejenak, perubahan besar bergerak pelan-pelan, diam-diam sampai hasilnya terasa nyata."
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "epoch": 3,
+      "roles": [
+        "best_score"
+      ],
+      "roles_label": "best_score",
+      "path": "/content/ckpt_candidates/cand_best_score.safetensors",
+      "val_loss_text": 1.84334,
+      "val_loss_speech": 3.88352,
+      "val_loss_total": 5.72686,
+      "val_score": 4.80519,
+      "mean_word_similarity": 0.9165,
+      "mean_char_similarity": 0.9793,
+      "mean_pitch_st": 5.39,
+      "tournament_score": 0.9272,
+      "sentences": [
+        {
+          "index": 1,
+          "style": "narator",
+          "word_similarity": 0.8824,
+          "char_similarity": 0.934,
+          "pitch_st": 3.7,
+          "asr_text": "Ya, kita merasa hari berjalan terlalu cepat, padahal perhatian kitalah yang terus terpecah sejak pagi."
+        },
+        {
+          "index": 2,
+          "style": "narator",
+          "word_similarity": 0.9474,
+          "char_similarity": 0.9928,
+          "pitch_st": 4.91,
+          "asr_text": "Sesekali, coba perhatikan hal-hal sebele yang terjadi terus menerus. Perbedaan metode yang efektif dan melelahkan sebenarnya sangat sederhana."
+        },
+        {
+          "index": 3,
+          "style": "narator",
+          "word_similarity": 1.0,
+          "char_similarity": 1.0,
+          "pitch_st": 4.1,
+          "asr_text": "Sebagai contoh nyata, seorang tokoh membangun reputasi yang kokoh lewat proses kontrol dan evaluasi yang berbeda-beda di setiap konteks."
+        },
+        {
+          "index": 4,
+          "style": "tegas",
+          "word_similarity": 0.85,
+          "char_similarity": 0.9881,
+          "pitch_st": 6.54,
+          "asr_text": "Faktanya, tidak sederhana itu. Rencana sehebat apapun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari."
+        },
+        {
+          "index": 5,
+          "style": "narator",
+          "word_similarity": 0.9444,
+          "char_similarity": 0.9877,
+          "pitch_st": 6.77,
+          "asr_text": "Kalau dipikir-pikir lagi, bukankah kita sering memotong-motong fokus hanya demi hal sepelai yang sebenarnya enggak mendesak?"
+        },
+        {
+          "index": 6,
+          "style": "tenang",
+          "word_similarity": 0.875,
+          "char_similarity": 0.973,
+          "pitch_st": 6.3,
+          "asr_text": "Pada akhirnya, pelankan langkah sejenak, perubahan besar berpelan-pelan, diam-diam sampai hasilnya terasa nyata."
+        }
+      ]
+    },
+    {
+      "epoch": 2,
+      "roles": [
+        "best_total"
+      ],
+      "roles_label": "best_total",
+      "path": "/content/ckpt_candidates/cand_best_total.safetensors",
+      "val_loss_text": 1.66606,
+      "val_loss_speech": 4.0019,
+      "val_loss_total": 5.66796,
+      "val_score": 4.83493,
+      "mean_word_similarity": 0.9553,
+      "mean_char_similarity": 0.9932,
+      "mean_pitch_st": 5.31,
+      "tournament_score": 0.9558,
+      "sentences": [
+        {
+          "index": 1,
+          "style": "narator",
+          "word_similarity": 1.0,
+          "char_similarity": 1.0,
+          "pitch_st": 5.24,
+          "asr_text": "Pernah enggak ya? Kita merasa hari berjalan terlalu cepat, padahal perhatian kitalah yang terus terpecah sejak pagi."
+        },
+        {
+          "index": 2,
+          "style": "narator",
+          "word_similarity": 1.0,
+          "char_similarity": 1.0,
+          "pitch_st": 5.0,
+          "asr_text": "Sesekali, coba perhatikan hal-hal sepele yang terjadi terus menerus. Perbedaan metode yang efektif dan melelahkan sebenarnya sangat sederhana."
+        },
+        {
+          "index": 3,
+          "style": "narator",
+          "word_similarity": 1.0,
+          "char_similarity": 1.0,
+          "pitch_st": 4.8,
+          "asr_text": "Sebagai contoh nyata, seorang tokoh membangun reputasi yang kokoh lewat proses kontrol dan evaluasi yang berbeda-beda di setiap konteks."
+        },
+        {
+          "index": 4,
+          "style": "tegas",
+          "word_similarity": 0.85,
+          "char_similarity": 0.9805,
+          "pitch_st": 6.3,
+          "asr_text": "Faktanya, tidak sesederhana itu. Perencana sehebat apapan tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari."
+        },
+        {
+          "index": 5,
+          "style": "narator",
+          "word_similarity": 0.9444,
+          "char_similarity": 0.9917,
+          "pitch_st": 4.91,
+          "asr_text": "Kalau dipikir-pikir lagi, bukankah kita sering memotong-motong fokus hanya demi hal sebele yang sebenarnya enggak mendesak?"
+        },
+        {
+          "index": 6,
+          "style": "tenang",
+          "word_similarity": 0.9375,
+          "char_similarity": 0.9869,
+          "pitch_st": 5.6,
+          "asr_text": "Pada akhirnya, pelanggan langkah sejenak. Perubahan besar bergerak pelan-pelan, diam-diam, sampai hasilnya terasa nyata."
+        }
+      ]
+    },
+    {
+      "epoch": 5,
+      "roles": [
+        "best_speech"
+      ],
+      "roles_label": "best_speech",
+      "path": "/content/ckpt_candidates/cand_best_speech.safetensors",
+      "val_loss_text": 2.09197,
+      "val_loss_speech": 3.79827,
+      "val_loss_total": 5.89024,
+      "val_score": 4.84425,
+      "mean_word_similarity": 0.9741,
+      "mean_char_similarity": 0.998,
+      "mean_pitch_st": 5.82,
+      "tournament_score": 0.9785,
+      "sentences": [
+        {
+          "index": 1,
+          "style": "narator",
+          "word_similarity": 1.0,
+          "char_similarity": 1.0,
+          "pitch_st": 7.04,
+          "asr_text": "Pernah enggak? Ya, kita merasa hari berjalan terlalu cepat, padahal perhatian kitalah yang terus terpecah sejak pagi."
+        },
+        {
+          "index": 2,
+          "style": "narator",
+          "word_similarity": 1.0,
+          "char_similarity": 1.0,
+          "pitch_st": 5.94,
+          "asr_text": "Sesekali, coba perhatikan hal-hal sepele yang terjadi terus menerus, perbedaan metode yang efektif dan melelahkan sebenarnya sangat sederhana."
+        },
+        {
+          "index": 3,
+          "style": "narator",
+          "word_similarity": 1.0,
+          "char_similarity": 1.0,
+          "pitch_st": 6.11,
+          "asr_text": "Sebagai contoh nyata, seorang tokoh membangun reputasi yang kokoh lewat proses kontrol dan evaluasi yang berbeda-beda di setiap konteks."
+        },
+        {
+          "index": 4,
+          "style": "tegas",
+          "word_similarity": 0.9,
+          "char_similarity": 0.9961,
+          "pitch_st": 6.4,
+          "asr_text": "Faktanya, tidak sesederhana itu. Rencana sehebat apapun tidak akan berarti apa-apa tanpa langkah kecil yang konsisten setiap hari."
+        },
+        {
+          "index": 5,
+          "style": "narator",
+          "word_similarity": 0.9444,
+          "char_similarity": 0.9917,
+          "pitch_st": 4.8,
+          "asr_text": "Kalau dipikir-pikir lagi, bukankah kita sering memotong-motong, fokus hanya demi hal sebele yang sebenarnya enggak mendesak?"
+        },
+        {
+          "index": 6,
+          "style": "tenang",
+          "word_similarity": 1.0,
+          "char_similarity": 1.0,
+          "pitch_st": 4.65,
+          "asr_text": "Pada akhirnya, pelankan langkah sejenak, perubahan besar bergerak pelan-pelan, diam-diam sampai hasilnya terasa nyata."
+        }
+      ]
+    }
+  ]
+}

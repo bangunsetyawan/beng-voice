@@ -1,0 +1,290 @@
+{
+  "model_name": "beng_t3_v2",
+  "version": "2.0.0",
+  "drive_checkpoint_path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v2.safetensors",
+  "drive_checkpoint_bytes": 1064845896,
+  "base_model": "grandhigh/Chatterbox-TTS-Indonesian",
+  "selected_checkpoint": {
+    "epoch": 5,
+    "roles": [
+      "best_speech"
+    ],
+    "val_loss_text": 2.09197,
+    "val_loss_speech": 3.79827,
+    "val_loss_total": 5.89024,
+    "val_score": 4.84425,
+    "tournament_score": 0.9785,
+    "mean_word_similarity": 0.9741,
+    "mean_char_similarity": 0.998,
+    "mean_pitch_st": 5.82
+  },
+  "tournament_candidates": [
+    {
+      "epoch": 3,
+      "roles": [
+        "best_score"
+      ],
+      "roles_label": "best_score",
+      "path": "/content/ckpt_candidates/cand_best_score.safetensors",
+      "val_loss_text": 1.84334,
+      "val_loss_speech": 3.88352,
+      "val_loss_total": 5.72686,
+      "val_score": 4.80519,
+      "mean_word_similarity": 0.9165,
+      "mean_char_similarity": 0.9793,
+      "mean_pitch_st": 5.39,
+      "tournament_score": 0.9272
+    },
+    {
+      "epoch": 2,
+      "roles": [
+        "best_total"
+      ],
+      "roles_label": "best_total",
+      "path": "/content/ckpt_candidates/cand_best_total.safetensors",
+      "val_loss_text": 1.66606,
+      "val_loss_speech": 4.0019,
+      "val_loss_total": 5.66796,
+      "val_score": 4.83493,
+      "mean_word_similarity": 0.9553,
+      "mean_char_similarity": 0.9932,
+      "mean_pitch_st": 5.31,
+      "tournament_score": 0.9558
+    },
+    {
+      "epoch": 5,
+      "roles": [
+        "best_speech"
+      ],
+      "roles_label": "best_speech",
+      "path": "/content/ckpt_candidates/cand_best_speech.safetensors",
+      "val_loss_text": 2.09197,
+      "val_loss_speech": 3.79827,
+      "val_loss_total": 5.89024,
+      "val_score": 4.84425,
+      "mean_word_similarity": 0.9741,
+      "mean_char_similarity": 0.998,
+      "mean_pitch_st": 5.82,
+      "tournament_score": 0.9785
+    }
+  ],
+  "training_summary": {
+    "gpu": "NVIDIA L4",
+    "precision": "bf16",
+    "base_lr": 6e-06,
+    "train_clips": 182,
+    "val_clips": 20,
+    "total_train_sec": 248.72
+  },
+  "dataset_v2_summary": {
+    "total_raw_files": 12,
+    "total_raw_duration_min": 33.53,
+    "kept_clips": 202,
+    "kept_duration_min": 28.15,
+    "style_breakdown": {
+      "tenang": {
+        "clips": 30,
+        "duration_sec": 231.63
+      },
+      "natural": {
+        "clips": 145,
+        "duration_sec": 1227.37
+      },
+      "tanya": {
+        "clips": 7,
+        "duration_sec": 59.9
+      },
+      "tegas": {
+        "clips": 20,
+        "duration_sec": 170.07
+      }
+    },
+    "phonetic_coverage": {
+      "v2_phonetic_clips": 68,
+      "v2_phonetic_sec": 584.31,
+      "has_e_focus": 31,
+      "has_o_focus": 38,
+      "has_reduplication": 59,
+      "has_question": 9,
+      "has_exclamation": 0
+    },
+    "sources": [
+      "bagian1.flac",
+      "bagian2.flac",
+      "bagian3.flac",
+      "bagian4.flac",
+      "bagian5.flac",
+      "bagian6-8.flac",
+      "suarabeng-bonus.flac",
+      "suarabeng-natual.flac",
+      "suarabeng-tenang.flac",
+      "suarabeng-tegas.flac",
+      "suarabeng2.flac",
+      "suarabeng.flac"
+    ]
+  },
+  "pronunciation_lexicon_rules": {
+    "_version": "2.0.0",
+    "_description": "Kamus normalisasi pelafalan Bahasa Indonesia v2 sebelum masuk ke Chatterbox T3. Bisa ditambah kapan saja oleh Beng dan dipakai otomatis di training v2, evaluasi, dan Web UI.",
+    "phonetic_rules": {
+      "vowel_e_distinction": "Bedakan vokal e pepet (/ə/ pada terus-menerus, sesekali, sederhana, sejenak, sepele-awal) vs e taling (/e/ & /ɛ/ pada sepele-tengah/akhir, metode, energi, pendek, beda, elemen, relevan) melalui data latih bagian6-8 tanpa mengubah ejaan kata baku.",
+      "vowel_o_clarity": "Pertahankan pelafalan vokal o bulat pada contoh, tokoh, pokok, kokoh, kosong, pola, konteks, proses, kontrol, fokus, konkret, momentum, logis, opini.",
+      "reduplication_rule": "Semua kata ulang berhubung tanda hubung (-) diekspansi menjadi spasi pada TTS agar model tidak memotong suku kata secara patah (mis. terus-menerus -> terus menerus, berbelit-belit -> berbelit belit).",
+      "spoken_connector_rule": "Bentuk lisan enggak/nggak/ngga dinormalisasi ke 'engga', gak -> 'ga', kayak -> 'kaya', dan frasa 'pernah enggak ya' diberi koma halus ('pernah engga, ya') saat inferensi agar ritme tanya natural.",
+      "acronym_and_loanword_rule": "Singkatan/istilah asing dieja ke suku kata fonetik Indonesia berspasi saat inferensi (AI -> E I, UI -> Yu Ai, CPU -> Si Pi Yu, GPU -> Ji Pi Yu, YouTube -> Yutub, Channel -> cenel, 100% -> 100 persen).",
+      "prosody_punctuation_rule": "Kalimat tanya (?) mendapat +0.12 exaggeration & jeda 0.58s; kalimat seru (!) mendapat +0.16 exaggeration & jeda 0.48s; kalimat penutup mendapat speed_mult 0.95x; antar-paragraf jeda 0.85s."
+    },
+    "word_replacements": {
+      "enggak": "engga",
+      "nggak": "engga",
+      "gak": "ga",
+      "ngga": "engga",
+      "gimana": "gimana",
+      "sebetulnya": "sebetulnya",
+      "kayak": "kaya",
+      "banget": "banget",
+      "yg": "yang",
+      "dgn": "dengan",
+      "utk": "untuk",
+      "dlm": "dalam",
+      "tsb": "tersebut",
+      "dsb": "dan sebagainya",
+      "dll": "dan lain lain",
+      "dkk": "dan kawan kawan",
+      "AI": "E I",
+      "UI": "Yu Ai",
+      "UX": "Yu Eks",
+      "CPU": "Si Pi Yu",
+      "GPU": "Ji Pi Yu",
+      "API": "E Pi Ai",
+      "LLM": "El El Em",
+      "TTS": "Ti Ti Es",
+      "SEO": "Es I O",
+      "RPM": "Er Pe Em",
+      "CPM": "Si Pe Em",
+      "CTR": "Si Ti Ar",
+      "YouTube": "Yutub",
+      "TikTok": "Tik Tok",
+      "Instagram": "Instagram",
+      "CapCut": "Kep Kat",
+      "AdSense": "Ed Sens",
+      "Shorts": "Syorts",
+      "Reels": "Rils",
+      "Channel": "cenel",
+      "SD": "Es De",
+      "SMP": "Es Em Pe",
+      "SMA": "Es Em A",
+      "SMK": "Es Em Ka",
+      "Rp": "rupiah"
+    },
+    "phrase_replacements": {
+      "pernah enggak ya": "pernah engga, ya",
+      "pernah nggak ya": "pernah engga, ya",
+      "enggak cuma": "engga cuma",
+      "nggak cuma": "engga cuma",
+      "enggak ada": "engga ada",
+      "nggak ada": "engga ada",
+      "enggak pernah": "engga pernah",
+      "enggak usah": "engga usah",
+      "enggak bisa": "engga bisa",
+      "enggak tahu": "engga tahu",
+      "enggak perlu": "engga perlu",
+      "enggak mungkin": "engga mungkin",
+      "kalau enggak": "kalau engga",
+      "tapi enggak": "tapi engga",
+      "terus-menerus": "terus menerus",
+      "berbeda-beda": "berbeda beda",
+      "berulang-ulang": "berulang ulang",
+      "berubah-ubah": "berubah ubah",
+      "pelan-pelan": "pelan pelan",
+      "diam-diam": "diam diam",
+      "apa-apa": "apa apa",
+      "orang-orang": "orang orang",
+      "potong-potong": "potong potong",
+      "memotong-motong": "memotong motong",
+      "berbelit-belit": "berbelit belit",
+      "bertele-tele": "bertele tele",
+      "ikut-ikutan": "ikut ikutan",
+      "hal-hal": "hal hal",
+      "bagian-bagian": "bagian bagian",
+      "detail-detail": "detail detail",
+      "hari-hari": "hari hari",
+      "langkah-langkah": "langkah langkah",
+      "kata-kata": "kata kata",
+      "dipikir-pikir": "dipikir pikir",
+      "tiba-tiba": "tiba tiba",
+      "kira-kira": "kira kira",
+      "sehari-hari": "sehari hari",
+      "masing-masing": "masing masing",
+      "rata-rata": "rata rata",
+      "lama-lama": "lama lama",
+      "sedikit-sedikit": "sedikit sedikit"
+    },
+    "punctuation_rules": {
+      "split_max_words": 18,
+      "exaggeration_boost_question": 0.12,
+      "exaggeration_boost_exclamation": 0.16,
+      "closing_sentence_speed_mult": 0.95,
+      "pause_after_period_sec": 0.42,
+      "pause_after_question_sec": 0.58,
+      "pause_after_exclamation_sec": 0.48,
+      "pause_after_paragraph_sec": 0.85
+    }
+  },
+  "voice_presets": {
+    "model": "beng_t3_v2.safetensors",
+    "drive_model_path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v2.safetensors",
+    "manifest_path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v2_manifest.json",
+    "lexicon_path": "pronunciation_lexicon.json",
+    "lufs_target": -14,
+    "exaggeration_boost_question": 0.12,
+    "exaggeration_boost_exclamation": 0.16,
+    "closing_sentence_speed_mult": 0.95,
+    "presets": {
+      "tenang_pelan": {
+        "label": "Tenang & Reflektif",
+        "ref": "bank/ref-tenang.wav",
+        "exaggeration": 0.35,
+        "cfg_weight": 0.35,
+        "temperature": 0.72,
+        "speed": 0.94,
+        "pitch_semitone": -0.5,
+        "pause_sentence_sec": 0.55,
+        "pause_paragraph_sec": 0.95
+      },
+      "narator_standar": {
+        "label": "Narator Video Esai (Standar)",
+        "ref": "bank/ref-narator.wav",
+        "exaggeration": 0.5,
+        "cfg_weight": 0.5,
+        "temperature": 0.76,
+        "speed": 1.0,
+        "pitch_semitone": 0.0,
+        "pause_sentence_sec": 0.42,
+        "pause_paragraph_sec": 0.8
+      },
+      "tegas_berenergi": {
+        "label": "Tegas & Penekanan Kuat",
+        "ref": "bank/ref-tegas.wav",
+        "exaggeration": 0.75,
+        "cfg_weight": 0.62,
+        "temperature": 0.78,
+        "speed": 1.04,
+        "pitch_semitone": 0.5,
+        "pause_sentence_sec": 0.35,
+        "pause_paragraph_sec": 0.7
+      },
+      "short_tiktok_padat": {
+        "label": "Shorts / Reels / TikTok Padat",
+        "ref": "bank/ref-tegas.wav",
+        "exaggeration": 0.7,
+        "cfg_weight": 0.65,
+        "temperature": 0.78,
+        "speed": 1.1,
+        "pitch_semitone": 0.5,
+        "pause_sentence_sec": 0.22,
+        "pause_paragraph_sec": 0.45
+      }
+    }
+  }
+}

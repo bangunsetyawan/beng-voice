@@ -1,0 +1,13 @@
+{
+  "model_name": "beng_t3_v3",
+  "version": "3.0.0",
+  "parent_model": "beng_t3_v2.safetensors",
+  "model_path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v3.safetensors",
+  "model_bytes": 1064848224,
+  "winner_role": "best_speech",
+  "winner_epoch": 1,
+  "tournament_score": 0.9826,
+  "etaling_lexicon_note": "Uses é(402) / É(370) for e-taling vs e for e-pepet",
+  "recommended_preset": "narator_utama_v3",
+  "created_utc": "2026-12-19T03:05:29.011950+00:00"
+}

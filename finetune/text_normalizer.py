@@ -1,0 +1,327 @@
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+DEFAULT_LEXICON = Path(__file__).resolve().parent / "pronunciation_lexicon.json"
+DEFAULT_ETALING = Path(__file__).resolve().parent / "etaling_lexicon.json"
+_ETALING_CACHE: dict[str, dict[str, Any]] = {}
+
+_STYLE_BLOCK_RE = re.compile(r"\[(tenang|narator|tegas|pelan)\](.*?)\[/\1\]", flags=re.IGNORECASE | re.DOTALL)
+_JEDA_SPLIT_RE = re.compile(r"(\[jeda:\s*[0-9]+(?:\.[0-9]+)?\s*\])", flags=re.IGNORECASE)
+_JEDA_VAL_RE = re.compile(r"^\[jeda:\s*([0-9]+(?:\.[0-9]+)?)\s*\]$", flags=re.IGNORECASE)
+_ID_ONES = ("", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan")
+
+
+def _expand_year_id(year: int) -> str:
+    """Expand 4-digit years 2000-2099 into joined Indonesian spoken format."""
+    if year == 2000:
+        return "duaribu"
+    rem = year - 2000
+    if 1 <= rem <= 9:
+        return f"duaribu {_ID_ONES[rem]}"
+    if rem == 10:
+        return "duaribu sepuluh"
+    if rem == 11:
+        return "duaribu sebelas"
+    if 12 <= rem <= 19:
+        return f"duaribu {_ID_ONES[rem - 10]}belas"
+    tens, ones = divmod(rem, 10)
+    tens_word = f"{_ID_ONES[tens]}puluh"
+    return f"duaribu {tens_word} {_ID_ONES[ones]}" if ones else f"duaribu {tens_word}"
+
+
+def load_lexicon(lexicon_path: Path | str | None = None) -> dict[str, Any]:
+    path = Path(lexicon_path) if lexicon_path else DEFAULT_LEXICON
+    if not path.exists():
+        return {"word_replacements": {}, "phrase_replacements": {}, "punctuation_rules": {}}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _match_case(orig: str, repl: str) -> str:
+    if orig.isupper():
+        return repl
+    if orig and orig[0].isupper() and repl and repl[0].islower():
+        return repl[0].upper() + repl[1:]
+    return repl
+
+
+def load_etaling_lexicon(etaling_path: Path | str | None = None) -> dict[str, Any]:
+    path = Path(etaling_path) if etaling_path else DEFAULT_ETALING
+    key = str(path.resolve()) if path.exists() else str(path)
+    if key not in _ETALING_CACHE:
+        if not path.exists():
+            _ETALING_CACHE[key] = {"exact_words": {}, "possessive_suffixes": ["nya", "ku", "mu", "lah", "kah"]}
+        else:
+            _ETALING_CACHE[key] = json.loads(path.read_text(encoding="utf-8"))
+    return _ETALING_CACHE[key]
+
+
+def _match_case_exact(orig: str, repl: str) -> str:
+    if orig.isupper():
+        return repl.upper()
+    if orig and orig[0].isupper():
+        return repl[0].upper() + repl[1:]
+    return repl
+
+
+def apply_etaling_marks(text: str, etaling_path: Path | str | None = None) -> str:
+    """Annotate confirmed Indonesian e-taling words with explicit 'é'/'É' tokens for Chatterbox."""
+    data = load_etaling_lexicon(etaling_path)
+    exact: dict[str, str] = data.get("exact_words", {})
+    suffixes: list[str] = data.get("possessive_suffixes", ["nya", "ku", "mu", "lah", "kah"])
+    if not exact:
+        return text
+
+    def _repl(m: re.Match) -> str:
+        word = m.group(0)
+        if any(ch in word for ch in ("é", "É", "è", "È")):
+            return word
+        low = word.lower()
+        if "e" not in low:
+            return word
+        if low in exact:
+            return _match_case_exact(word, exact[low])
+        for suf in suffixes:
+            if low.endswith(suf) and len(low) > len(suf) + 1:
+                stem = low[: -len(suf)]
+                if stem in exact:
+                    return _match_case_exact(word, exact[stem] + suf)
+        return word
+
+    return re.sub(r"[A-Za-zÀ-ÿ]+", _repl, text)
+
+
+def normalize_for_tts(
+    text: str,
+    lexicon_path: Path | str | None = None,
+    for_training: bool = False,
+    override_word_map: dict[str, str] | None = None,
+    apply_etaling: bool = True,
+) -> str:
+    """Normalize Indonesian abbreviations, loanwords, reduplications, and phrasing for Chatterbox T3.
+
+    When `for_training=True`, avoids injecting artificial commas from inference phrase rules and
+    skips capitalized English acronym phonetic respellings so transcript timing matches audio.
+    """
+    lex = load_lexicon(lexicon_path)
+    out = re.sub(r"\s+", " ", text).strip()
+
+    # Percent signs: 100% -> 100 persen
+    out = re.sub(r"(\d+(?:[.,]\d+)?)\s*%", r"\1 persen", out)
+
+    if not for_training:
+        # Apply multi-word phrase replacements (longest first, case-insensitive)
+        phrases = lex.get("phrase_replacements", {})
+        for src in sorted(phrases.keys(), key=len, reverse=True):
+            dst = phrases[src]
+            pattern = re.compile(rf"(?<!\w){re.escape(src)}(?!\w)", flags=re.IGNORECASE)
+            out = pattern.sub(lambda m, r=dst: _match_case(m.group(0), r), out)
+
+    # Apply single-word replacements (lexicon + optional runtime overrides)
+    words = dict(lex.get("word_replacements", {}))
+    if override_word_map:
+        words.update(override_word_map)
+    for src in sorted(words.keys(), key=len, reverse=True):
+        has_upper = any(c.isupper() for c in src)
+        if for_training and has_upper:
+            continue
+        dst = words[src]
+        flags = 0 if has_upper else re.IGNORECASE
+        pattern = re.compile(rf"(?<!\w){re.escape(src)}(?!\w)", flags=flags)
+        if flags == 0:
+            out = pattern.sub(dst, out)
+        else:
+            out = pattern.sub(lambda m, r=dst: _match_case(m.group(0), r), out)
+
+    # Generic fallback for 4-digit years 2000-2099 (after explicit lexicon/override map)
+    if not for_training:
+        out = re.sub(r"(?<!\w)(20\d{2})(?!\w)", lambda m: _expand_year_id(int(m.group(1))), out)
+
+    # Expand hyphenated Indonesian reduplications repeatedly (e.g. berbelit-belit -> berbelit belit)
+    prev = None
+    while prev != out:
+        prev = out
+        out = re.sub(r"\b([A-Za-z]{2,})-([A-Za-z]{2,})\b", r"\1 \2", out)
+
+    # Em-dash / en-dash to comma pause
+    out = re.sub(r"\s*[—–]\s*", ", ", out)
+    out = re.sub(r"\s+", " ", out).strip()
+    if apply_etaling:
+        etaling_cand = Path(lexicon_path).parent / "etaling_lexicon.json" if lexicon_path else DEFAULT_ETALING
+        out = apply_etaling_marks(out, etaling_cand if etaling_cand.exists() else DEFAULT_ETALING)
+    return out
+
+
+def _extract_style_spans(paragraph: str) -> list[tuple[str | None, str]]:
+    spans: list[tuple[str | None, str]] = []
+    pos = 0
+    for m in _STYLE_BLOCK_RE.finditer(paragraph):
+        if m.start() > pos:
+            pre = paragraph[pos : m.start()].strip()
+            if pre:
+                spans.append((None, pre))
+        inner = m.group(2).strip()
+        if inner:
+            spans.append((m.group(1).lower(), inner))
+        pos = m.end()
+    if pos < len(paragraph):
+        tail = paragraph[pos:].strip()
+        if tail:
+            spans.append((None, tail))
+    return spans or [(None, paragraph.strip())]
+
+
+def _extract_jeda_segments(span_text: str) -> list[tuple[str, float | None]]:
+    """Split a style span at [jeda:X] markers, attaching explicit_pause_sec to the preceding text."""
+    tokens = _JEDA_SPLIT_RE.split(span_text)
+    segments: list[tuple[str, float | None]] = []
+    buf = ""
+    for tok in tokens:
+        if not tok:
+            continue
+        m = _JEDA_VAL_RE.match(tok.strip())
+        if m:
+            if buf.strip():
+                segments.append((buf.strip(), float(m.group(1))))
+                buf = ""
+            elif segments:
+                prev_txt, prev_pause = segments[-1]
+                segments[-1] = (prev_txt, float(m.group(1)) if prev_pause is None else max(prev_pause, float(m.group(1))))
+        else:
+            buf = f"{buf} {tok}".strip() if buf else tok.strip()
+    if buf.strip():
+        segments.append((buf.strip(), None))
+    return segments
+
+
+def split_script_chunks(
+    text: str,
+    lexicon_path: Path | str | None = None,
+    override_word_map: dict[str, str] | None = None,
+) -> list[dict[str, Any]]:
+    """Split a script into expressive, punctuation- and [jeda:X]-aware chunks ready for T3 synthesis."""
+    lex = load_lexicon(lexicon_path)
+    rules = lex.get("punctuation_rules", {})
+    clause_min_sent_words = int(rules.get("split_clause_min_words", 11))
+    min_clause_words = int(rules.get("min_clause_words", 4))
+    merge_clause_max_words = int(rules.get("merge_clause_max_words", 10))
+    q_boost = float(rules.get("exaggeration_boost_question", 0.14))
+    e_boost = float(rules.get("exaggeration_boost_exclamation", 0.16))
+    close_speed = float(rules.get("closing_sentence_speed_mult", 0.95))
+
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n+", text.strip()) if p.strip()]
+    raw_segments: list[tuple[str, bool, float | None, str | None]] = []
+
+    for p in paragraphs:
+        spans = _extract_style_spans(p)
+        para_pieces: list[tuple[str, float | None, str | None]] = []
+        for style_ovr, span_txt in spans:
+            for seg_txt, explicit_pause in _extract_jeda_segments(span_txt):
+                sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", seg_txt) if s.strip()]
+                for s_idx, s in enumerate(sents):
+                    ep = explicit_pause if (s_idx == len(sents) - 1) else None
+                    para_pieces.append((s, ep, style_ovr))
+        for idx, (s, ep, style_ovr) in enumerate(para_pieces):
+            raw_segments.append((s, idx == len(para_pieces) - 1, ep, style_ovr))
+
+    chunks: list[dict[str, Any]] = []
+    total_segs = len(raw_segments)
+    for seg_idx, (orig_sent, is_para_end, explicit_pause_sec, style_override) in enumerate(raw_segments):
+        norm_sent = normalize_for_tts(orig_sent, lexicon_path, for_training=False, override_word_map=override_word_map)
+        raw_words = orig_sent.split()
+        words = norm_sent.split()
+        is_closing = seg_idx == total_segs - 1
+
+        # Balanced clause splitting for natural breathing on sentences with commas/semicolons/colons
+        sub_parts: list[str] = []
+        if len(words) >= clause_min_sent_words and any(p in norm_sent for p in (",", ";", ":")):
+            clauses = [c.strip() for c in re.split(r"(?<=[,;:])\s+", norm_sent) if c.strip()]
+            if len(clauses) > 1:
+                buf = ""
+                for cl in clauses:
+                    if not buf:
+                        buf = cl
+                    elif len(buf.split()) < min_clause_words:
+                        buf = f"{buf} {cl}"
+                    elif len(buf.split()) + len(cl.split()) <= merge_clause_max_words:
+                        buf = f"{buf} {cl}"
+                    else:
+                        sub_parts.append(buf)
+                        buf = cl
+                if buf:
+                    if sub_parts and len(buf.split()) < min_clause_words:
+                        sub_parts[-1] = f"{sub_parts[-1]} {buf}"
+                    else:
+                        sub_parts.append(buf)
+            else:
+                sub_parts = [norm_sent]
+        else:
+            sub_parts = [norm_sent]
+
+        for p_idx, part in enumerate(sub_parts):
+            is_last_part = p_idx == len(sub_parts) - 1
+            stripped = part.rstrip()
+            is_q = stripped.endswith("?")
+            is_e = stripped.endswith("!")
+            is_colon = stripped.endswith((":", "..."))
+
+            exag_delta = 0.0
+            if is_q:
+                exag_delta = q_boost
+            elif is_e:
+                exag_delta = e_boost
+
+            chunk_explicit_pause = explicit_pause_sec if is_last_part else None
+
+            if not is_last_part:
+                punct_type = "clause"
+                pause = float(rules.get("pause_after_clause_sec", 0.22))
+            elif chunk_explicit_pause is not None:
+                punct_type = "explicit_tag"
+                pause = float(chunk_explicit_pause)
+            elif is_para_end and len(paragraphs) > 1:
+                punct_type = "paragraph"
+                pause = float(rules.get("pause_after_paragraph_sec", 0.88))
+            elif is_q:
+                punct_type = "question"
+                pause = float(rules.get("pause_after_question_sec", 0.68))
+            elif is_e:
+                punct_type = "exclamation"
+                pause = float(rules.get("pause_after_exclamation_sec", 0.56))
+            elif is_colon:
+                punct_type = "colon"
+                pause = float(rules.get("pause_after_colon_sec", 0.42))
+            else:
+                punct_type = "period"
+                pause = float(rules.get("pause_after_period_sec", 0.46))
+
+            chunks.append({
+                "index": len(chunks) + 1,
+                "raw_text": orig_sent if is_last_part else part,
+                "tts_text": part,
+                "word_count": len(part.split()),
+                "punct_type": punct_type,
+                "explicit_pause_sec": chunk_explicit_pause,
+                "style_override": style_override,
+                "is_question": is_q,
+                "is_exclamation": is_e,
+                "is_closing": is_closing and is_last_part,
+                "exag_delta": round(exag_delta, 3),
+                "speed_mult": close_speed if (is_closing and is_last_part) else 1.0,
+                "recommended_pause": 0.0 if (is_closing and is_last_part) else pause,
+            })
+    return chunks
+
+
+if __name__ == "__main__":
+    sample = (
+        "Memasuki tahun 2027 hingga 2030, aturan main hidup kita sedang berubah cepat. "
+        "Jadi, pertanyaannya sederhana: [jeda:0.35] apakah ijazah lama masih cukup? [jeda:0.65] "
+        "Jawabannya jelas, [jeda:0.25] tidak lagi!"
+    )
+    print("=== NORMALIZED (INFERENCE) ===")
+    print(normalize_for_tts(sample, for_training=False))
+    print("\n=== CHUNKS ===")
+    for c in split_script_chunks(sample):
+        print(c)

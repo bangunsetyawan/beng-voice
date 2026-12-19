@@ -1,0 +1,23 @@
+{
+  "job_name": "tes_v3_1_narator_hidup",
+  "version": "v3.1",
+  "model_path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v3_1.safetensors",
+  "preset": "narator_hidup_v31",
+  "output_basename": "tes_v3_1_narator_hidup",
+  "run_calibration": false,
+  "sections": [
+    "Memasuki tahun 2027, hingga 2030, gelombang otomatisasi dan AI mulai merombak dunia kerja secara nyata. Pekerjaan rutin yang berulang-ulang perlahan tergeser, sementara tuntutan efisiensi terus meningkat!",
+    "Jadi, pertanyaannya sederhana: [jeda:0.45] apakah keahlian lama masih cukup untuk bertahan? [jeda:0.75] Tantangan ke depan memang berat, tapi mereka yang siap berubah dengan metode efektif dan energi mental yang kuat akan melesat lebih jauh."
+  ],
+  "audition": {
+    "output_basename": "audisi_v3_1_lama_vs_hidup",
+    "presets": [
+      "narator_utama_v3",
+      "narator_hidup_v31"
+    ],
+    "sections": [
+      "Memasuki tahun 2027, hingga 2030, gelombang otomatisasi dan AI mulai merombak dunia kerja secara nyata. Pekerjaan rutin yang berulang-ulang perlahan tergeser, sementara tuntutan efisiensi terus meningkat!",
+      "Jadi, pertanyaannya sederhana: [jeda:0.45] apakah keahlian lama masih cukup untuk bertahan? [jeda:0.75] Tantangan ke depan memang berat, tapi mereka yang siap berubah dengan metode efektif dan energi mental yang kuat akan melesat lebih jauh."
+    ]
+  }
+}
