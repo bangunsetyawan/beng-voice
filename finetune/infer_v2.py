@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import difflib
 import json
 import re
@@ -5,27 +7,41 @@ import shutil
 import subprocess
 import sys
 import time
+import zlib
 from pathlib import Path
+from typing import Any
 
-import librosa
-import numpy as np
-import soundfile as sf
-import torch
-from safetensors.torch import load_file
+try:
+    import librosa
+    import numpy as np
+    import soundfile as sf
+    import torch
+    from safetensors.torch import load_file
+except ImportError:  # Local Windows unit-test environment (stdlib only)
+    librosa = None  # type: ignore[assignment]
+    np = None  # type: ignore[assignment]
+    sf = None  # type: ignore[assignment]
+    torch = None  # type: ignore[assignment]
+    load_file = None  # type: ignore[assignment]
 
-sys.path.insert(0, "/content")
-from text_normalizer import split_script_chunks  # noqa: E402
+for _cand_dir in (str(Path(__file__).resolve().parent), "/content"):
+    if _cand_dir not in sys.path:
+        sys.path.insert(0, _cand_dir)
+from text_normalizer import (  # noqa: E402
+    build_eval_alias_map,
+    resolve_chunk_pause,
+    resolve_style_preset,
+    split_script_chunks,
+)
 
 JOB_PATH = Path("/content/infer_job.json")
 PRESETS_PATH = Path("/content/voice_presets_v2.json")
 LEXICON_PATH = Path("/content/pronunciation_lexicon.json")
 REFS_DIR = Path("/content/refs")
 OUT_DIR = Path("/content/out_infer_v2")
-DRIVE_MODEL_PATH = Path("/content/drive/MyDrive/beng-voice/models/beng_t3_v2.safetensors")
 DRIVE_TESTS_DIR = Path("/content/drive/MyDrive/beng-voice/tests")
 
-OUT_DIR.mkdir(parents=True, exist_ok=True)
-DRIVE_TESTS_DIR.mkdir(parents=True, exist_ok=True)
+NEEDS_REVIEW_WORD_THRESHOLD = 0.95
 
 BANNED_HALLUCINATIONS = (
     "terima kasih telah menonton",
@@ -48,12 +64,56 @@ SPOKEN_YEAR_MAP = {
     "duaribu tigapuluh": "2030",
 }
 
-STYLE_TO_PRESET = {
-    "pelan": "tenang_pelan",
-    "tenang": "tenang_pelan",
-    "narator": "narator_standar",
-    "tegas": "tegas_berenergi",
-}
+
+def validate_model_path(job: dict[str, Any]) -> Path:
+    """Require explicit model_path in job config (no silent fallback to older checkpoints)."""
+    raw = str(job.get("model_path") or "").strip()
+    if not raw:
+        raise ValueError("job['model_path'] wajib diisi secara eksplisit (tidak ada fallback diam-diam ke v2).")
+    return Path(raw)
+
+
+def load_t3_checkpoint_checked(t3_module: Any, state_dict: dict[str, Any], model_name: str) -> dict[str, Any]:
+    """Load T3 weights strictly checking for missing keys so silent partial loads fail fast."""
+    if not state_dict:
+        raise RuntimeError(f"Checkpoint {model_name} kosong (0 kunci).")
+    incompat = t3_module.load_state_dict(state_dict, strict=False)
+    missing = list(getattr(incompat, "missing_keys", []) or [])
+    unexpected = list(getattr(incompat, "unexpected_keys", []) or [])
+    print(
+        f"Loaded T3 checkpoint: file={model_name} keys={len(state_dict)} "
+        f"missing={len(missing)} unexpected={len(unexpected)}",
+        flush=True,
+    )
+    if missing:
+        raise RuntimeError(
+            f"Checkpoint {model_name} kehilangan {len(missing)} kunci T3: {missing[:10]}"
+        )
+    if unexpected:
+        print(f"WARNING unexpected T3 keys ({len(unexpected)}): {unexpected[:10]}", flush=True)
+    return {"file": model_name, "keys_loaded": len(state_dict), "missing_keys": missing, "unexpected_keys": unexpected}
+
+
+def stable_chunk_seed(
+    seed_base: int,
+    tts_text: str,
+    punct_type: str,
+    style_ovr: str | None,
+    attempt: int,
+) -> int:
+    """Deterministic content-based seed per chunk so inserting/reordering chunks does not shift seeds."""
+    payload = f"{tts_text}|{punct_type}|{style_ovr or ''}".encode("utf-8")
+    digest = zlib.crc32(payload) & 0x7FFFFFFF
+    return (int(seed_base) + digest + int(attempt) * 101) & 0x7FFFFFFF
+
+
+def detect_banned_hallucinations(ref_norm: str, hyp_norm: str) -> list[str]:
+    """Flag banned hallucination phrases only when absent from the target script text."""
+    flags: list[str] = []
+    for bad in BANNED_HALLUCINATIONS:
+        if bad in hyp_norm and bad not in ref_norm:
+            flags.append(f"banned_phrase:{bad}")
+    return flags
 
 
 _ID_WORD_TO_DIGIT = {
@@ -92,19 +152,25 @@ def _spoken_year_match_to_digit(m: re.Match) -> str:
     return m.group(0)
 
 
-def eval_norm(text: str) -> str:
-    """Fair spelling-unified Indonesian normalizer for ASR scoring."""
+def eval_norm(text: str, alias_map: dict[str, str] | None = None) -> str:
+    """Fair spelling-unified Indonesian normalizer for ASR scoring with lexicon alias awareness."""
     t = text.lower().replace("é", "e").replace("è", "e").replace("ê", "e")
     t = t.replace("—", " ").replace("–", " ").replace("-", " ")
     t = re.sub(r"(\d+(?:[.,]\d+)?)\s*%", r"\1 persen", t)
     for spoken, digit in SPOKEN_YEAR_MAP.items():
         t = re.sub(rf"\b{re.escape(spoken)}\b", digit, t)
     t = _SPOKEN_YEAR_RE.sub(_spoken_year_match_to_digit, t)
-    t = re.sub(r"\b(ey ai|ei ai|e i|e ai)\b", "ai", t)
+    t = re.sub(r"[^a-z0-9\s]", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    if alias_map:
+        for src in sorted(alias_map.keys(), key=len, reverse=True):
+            dst = alias_map[src]
+            t = re.sub(rf"\b{re.escape(src)}\b", dst, t)
+    else:
+        t = re.sub(r"\b(ey ai|ei ai|e i|e ai)\b", "ai", t)
     t = re.sub(r"\b(enggak|nggak|ngga|engga)\b", "enggak", t)
     t = re.sub(r"\b(gak|ga)\b", "gak", t)
     t = re.sub(r"\b(kayak|kaya)\b", "kayak", t)
-    t = re.sub(r"[^a-z0-9\s]", " ", t)
     return re.sub(r"\s+", " ", t).strip()
 
 
@@ -264,17 +330,28 @@ def synth_raw(model, text: str, ref: str, exag: float, cfg: float, temp: float, 
     return arr
 
 
-def evaluate_chunk_candidate(whisper, arr: np.ndarray, src_sr: int, target_text: str, max_wpm: float = 145.0) -> dict:
+def evaluate_chunk_candidate(
+    whisper,
+    arr: np.ndarray,
+    src_sr: int,
+    target_text: str,
+    max_wpm: float = 145.0,
+    measure_pitch: bool = False,
+    alias_map: dict[str, str] | None = None,
+) -> dict:
     audio_16k = librosa.resample(arr, orig_sr=src_sr, target_sr=16000) if src_sr != 16000 else arr
     audio_16k = audio_16k.astype(np.float32)
     segs, _ = whisper.transcribe(audio_16k, language="id", beam_size=5, vad_filter=False)
     hyp = " ".join(s.text.strip() for s in segs).strip()
-    ref_n, hyp_n = eval_norm(target_text), eval_norm(hyp)
+    ref_n, hyp_n = eval_norm(target_text, alias_map), eval_norm(hyp, alias_map)
     ref_words, hyp_words = ref_n.split(), hyp_n.split()
 
     char_sim = round(difflib.SequenceMatcher(None, ref_n, hyp_n).ratio(), 4)
     w_sim = round(word_similarity(ref_n, hyp_n), 4)
-    pitch = measure_pitch_arr(arr, src_sr)
+    if measure_pitch:
+        pitch = measure_pitch_arr(arr, src_sr)
+    else:
+        pitch = {"duration_sec": round(float(len(arr) / src_sr), 2), "p10_hz": None, "p50_hz": None, "p90_hz": None, "range_semitone": 0.0}
     dur = pitch["duration_sec"] or 0.01
     wpm = round((len(ref_words) / dur) * 60.0, 1) if dur > 0 else 0.0
     sec_per_word = dur / max(1, len(ref_words))
@@ -283,11 +360,7 @@ def evaluate_chunk_candidate(whisper, arr: np.ndarray, src_sr: int, target_text:
     has_comma_pause = any(p in target_text for p in (",", ":", ";"))
     gap_limit = 0.55 if has_comma_pause else 0.42
 
-    hyp_lower = hyp.lower()
-    flags: list[str] = []
-    for bad in BANNED_HALLUCINATIONS:
-        if bad in hyp_lower:
-            flags.append(f"banned_phrase:{bad}")
+    flags: list[str] = detect_banned_hallucinations(ref_n, hyp_n)
     if len(hyp_words) > len(ref_words) + 1:
         flags.append(f"extra_words:{len(hyp_words)}>{len(ref_words)}+1")
     if len(hyp_words) < max(1, len(ref_words) - 2):
@@ -488,19 +561,24 @@ def synthesize_script(
     override_word_map: dict[str, str] | None = None,
     seed_base: int = 1500,
     tag_prefix: str = "main",
+    alias_map: dict[str, str] | None = None,
 ) -> tuple[np.ndarray, dict]:
-    """Synthesize multi-section script with per-preset WPM guard and precision pauses."""
+    """Synthesize multi-section script with per-preset WPM guard, honest retry accounting, and precision pauses."""
     preset = presets_cfg["presets"][preset_name]
     closing_mult = float(presets_cfg.get("closing_sentence_speed_mult", 0.95))
+    if alias_map is None:
+        alias_map = build_eval_alias_map(LEXICON_PATH)
 
     all_audio_parts: list[np.ndarray] = []
     sections_report: list[dict] = []
-    total_retries = 0
+    total_attempts_paid = 0
+    total_retries_paid = 0
     total_hallucination_flags = 0
+    needs_review_chunks: list[dict] = []
     pause_rng = np.random.default_rng(seed_base)
 
     for s_idx, sec_text in enumerate(sections):
-        chunks = split_script_chunks(sec_text, str(LEXICON_PATH), override_word_map=override_word_map)
+        chunks = split_script_chunks(sec_text, str(LEXICON_PATH), override_word_map=override_word_map, preset=preset)
         sec_parts: list[np.ndarray] = []
         chunk_reports: list[dict] = []
         is_last_section = s_idx == len(sections) - 1
@@ -509,10 +587,8 @@ def synthesize_script(
             is_last_chunk_of_sec = c_idx == len(chunks) - 1
             is_final_global_chunk = is_last_section and is_last_chunk_of_sec
 
-            active_preset = preset
             style_ovr = ch.get("style_override")
-            if style_ovr and STYLE_TO_PRESET.get(style_ovr) in presets_cfg["presets"]:
-                active_preset = presets_cfg["presets"][STYLE_TO_PRESET[style_ovr]]
+            active_preset = resolve_style_preset(preset, style_ovr)
 
             chunk_ref = resolve_ref_path(active_preset)
             base_exag = float(active_preset["exaggeration"])
@@ -521,19 +597,12 @@ def synthesize_script(
             base_speed = float(active_preset["speed"])
             base_pitch_st = float(active_preset.get("pitch_semitone", 0.0))
 
-            pause_clause = float(active_preset.get("pause_clause_sec", 0.22))
-            pause_colon = float(active_preset.get("pause_colon_sec", 0.42))
-            pause_sentence = float(active_preset.get("pause_sentence_sec", 0.46))
-            pause_exclamation = float(active_preset.get("pause_exclamation_sec", 0.56))
-            pause_question = float(active_preset.get("pause_question_sec", 0.68))
-            pause_paragraph = float(active_preset.get("pause_paragraph_sec", 0.88))
-
             punct_type = ch.get("punct_type", "period")
             exag_boost_clause = 0.03 if punct_type == "clause" else 0.0
             exag = min(0.95, max(0.20, base_exag + float(ch["exag_delta"]) + exag_boost_clause))
             target_wpm = round(115.0 * base_speed, 1)
             max_wpm = round(138.0 * base_speed, 1)
-            ref_word_count = len(eval_norm(ch["tts_text"]).split())
+            ref_word_count = len(eval_norm(ch["tts_text"], alias_map).split())
 
             # Adaptive Consonant-Lock & Pacing Retry schedule (5 attempts)
             retry_schedule = [
@@ -547,18 +616,29 @@ def synthesize_script(
             best_arr = None
             best_ev = None
             best_attempt = 1
+            best_seed = 0
             best_params_used = retry_schedule[0]
             dsp_method = "identity"
+            attempts_paid = 0
 
             for att, (try_temp, try_cfg, raw_spd_mult) in enumerate(retry_schedule):
-                seed = seed_base + s_idx * 100 + c_idx * 17 + att * 101
+                attempts_paid = att + 1
+                seed = stable_chunk_seed(seed_base, ch["tts_text"], punct_type, style_ovr, att)
                 speed = base_speed * raw_spd_mult * (closing_mult if is_final_global_chunk else 1.0)
                 raw_arr = synth_raw(model, ch["tts_text"], str(chunk_ref), exag, try_cfg, try_temp, seed)
                 proc_arr, cand_dsp = apply_prosody_arr(
                     raw_arr, sr, speed, base_pitch_st, use_rb, f"{tag_prefix}_s{s_idx}_c{c_idx}_a{att}"
                 )
                 proc_arr = trim_chunk_edges(proc_arr, sr)
-                ev = evaluate_chunk_candidate(whisper, proc_arr, sr, ch["tts_text"], max_wpm=max_wpm)
+                ev = evaluate_chunk_candidate(
+                    whisper,
+                    proc_arr,
+                    sr,
+                    ch["tts_text"],
+                    max_wpm=max_wpm,
+                    measure_pitch=False,
+                    alias_map=alias_map,
+                )
 
                 pacing_score = -abs(ev["wpm"] - target_wpm) if ref_word_count >= 6 else 0.0
                 cand_key = (
@@ -579,36 +659,27 @@ def synthesize_script(
                     best_arr = proc_arr
                     best_ev = ev
                     best_attempt = att + 1
+                    best_seed = seed
                     best_params_used = (try_temp, try_cfg, round(speed, 4))
                     dsp_method = cand_dsp
 
-                if ev["is_clean"] and ev["word_similarity"] >= 0.999 and ev["char_similarity"] >= 0.99:
+                if ev["is_clean"] and ev["word_similarity"] >= 0.999 and (ev["char_similarity"] >= 0.96 or ref_word_count <= 3):
                     break
 
-            if best_attempt > 1:
-                total_retries += best_attempt - 1
+            # Run pyin only once on the selected winning chunk candidate
+            best_ev["pitch"] = measure_pitch_arr(best_arr, sr)
+            if best_ev["word_similarity"] < NEEDS_REVIEW_WORD_THRESHOLD:
+                best_ev["hallucination_flags"].append(f"low_word_sim:{best_ev['word_similarity']:.4f}")
+                best_ev["is_clean"] = False
+            needs_review = (not best_ev["is_clean"]) or (best_ev["word_similarity"] < NEEDS_REVIEW_WORD_THRESHOLD)
+
+            total_attempts_paid += attempts_paid
+            total_retries_paid += max(0, attempts_paid - 1)
             total_hallucination_flags += len(best_ev["hallucination_flags"])
 
-            # Precision pause selection
+            # Single source of truth pause selection
             explicit_pause = ch.get("explicit_pause_sec")
-            if is_final_global_chunk:
-                pause_sec = 0.0
-            elif explicit_pause is not None:
-                pause_sec = float(explicit_pause)
-            elif is_last_chunk_of_sec:
-                pause_sec = pause_paragraph
-            elif punct_type == "question":
-                pause_sec = pause_question
-            elif punct_type == "exclamation":
-                pause_sec = pause_exclamation
-            elif punct_type == "colon":
-                pause_sec = pause_colon
-            elif punct_type == "paragraph":
-                pause_sec = pause_paragraph
-            elif punct_type == "clause":
-                pause_sec = pause_clause
-            else:
-                pause_sec = pause_sentence
+            pause_sec = resolve_chunk_pause(ch, active_preset, is_last_chunk_of_sec, is_final_global_chunk)
 
             sec_parts.append(best_arr)
             all_audio_parts.append(best_arr)
@@ -618,14 +689,28 @@ def synthesize_script(
                     sec_parts.append(gap)
                 all_audio_parts.append(gap)
 
+            if needs_review:
+                needs_review_chunks.append({
+                    "s": s_idx + 1,
+                    "c": c_idx + 1,
+                    "tts": ch["tts_text"],
+                    "asr": best_ev["asr_text"],
+                    "word": best_ev["word_similarity"],
+                    "flags": list(best_ev["hallucination_flags"]),
+                })
+
             chunk_reports.append({
                 "chunk_index": c_idx + 1,
                 "punct_type": punct_type,
                 "explicit_pause_sec": explicit_pause,
                 "style_override": style_ovr,
+                "ref_used": str(active_preset.get("ref", "")),
+                "seed_used": best_seed,
                 "tts_text": ch["tts_text"],
                 "asr_text": best_ev["asr_text"],
                 "attempt_used": best_attempt,
+                "attempts_paid": attempts_paid,
+                "needs_review": needs_review,
                 "exag_used": round(exag, 3),
                 "temp_used": round(best_params_used[0], 3),
                 "cfg_used": round(best_params_used[1], 3),
@@ -640,18 +725,25 @@ def synthesize_script(
                 "target_wpm": target_wpm,
                 "max_wpm": max_wpm,
                 "duration_sec": best_ev["pitch"]["duration_sec"],
+                "p50_hz": best_ev["pitch"]["p50_hz"],
                 "hallucination_flags": best_ev["hallucination_flags"],
             })
             print(
-                f"  [{tag_prefix}:S{s_idx+1}.C{c_idx+1}:{punct_type}] att={best_attempt} pause={pause_sec}s "
+                f"  [{tag_prefix}:S{s_idx+1}.C{c_idx+1}:{punct_type}] att={best_attempt}/{attempts_paid} pause={pause_sec}s "
                 f"wpm={best_ev['wpm']} word={best_ev['word_similarity']:.4f} gap={best_ev['max_internal_gap_sec']}s "
-                f"flags={best_ev['hallucination_flags']} | {ch['tts_text'][:44]}",
+                f"review={needs_review} flags={best_ev['hallucination_flags']} | {ch['tts_text'][:44]}",
                 flush=True,
             )
 
         sec_arr = np.concatenate(sec_parts) if sec_parts else np.zeros(sr, dtype=np.float32)
         sec_ev = evaluate_chunk_candidate(
-            whisper, sec_arr, sr, " ".join(c["tts_text"] for c in chunks), max_wpm=999.0
+            whisper,
+            sec_arr,
+            sr,
+            " ".join(c["tts_text"] for c in chunks),
+            max_wpm=999.0,
+            measure_pitch=True,
+            alias_map=alias_map,
         )
         sections_report.append({
             "section": s_idx + 1,
@@ -679,7 +771,7 @@ def synthesize_script(
         " ".join(sections),
         flags=re.IGNORECASE,
     )
-    total_words = len(eval_norm(clean_words_text).split())
+    total_words = len(eval_norm(clean_words_text, alias_map).split())
     overall_wpm = round((total_words / total_dur) * 60.0, 1) if total_dur else 0.0
     mean_chunk_w = round(float(np.mean([c["word_similarity"] for s in sections_report for c in s["chunks"]])), 4)
     mean_sec_w = round(float(np.mean([s["word_similarity"] for s in sections_report])), 4)
@@ -693,8 +785,12 @@ def synthesize_script(
         "overall_pitch": full_pitch,
         "mean_chunk_word_similarity": mean_chunk_w,
         "mean_section_word_similarity": mean_sec_w,
-        "total_retries": total_retries,
+        "total_retries": total_retries_paid,
+        "total_retries_paid": total_retries_paid,
+        "total_attempts_paid": total_attempts_paid,
         "total_hallucination_flags": total_hallucination_flags,
+        "needs_review_count": len(needs_review_chunks),
+        "needs_review_chunks": needs_review_chunks,
         "sections": sections_report,
     }
     return full_arr, summary
@@ -702,6 +798,8 @@ def synthesize_script(
 
 def main() -> int:
     t0 = time.time()
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    DRIVE_TESTS_DIR.mkdir(parents=True, exist_ok=True)
     from chatterbox.tts import ChatterboxTTS
     from faster_whisper import WhisperModel
 
@@ -710,16 +808,19 @@ def main() -> int:
     preset_name = job["preset"]
     preset = presets_cfg["presets"][preset_name]
     ref_path = resolve_ref_path(preset)
-    model_path = Path(job.get("model_path") or DRIVE_MODEL_PATH)
-    version_tag = str(job.get("version", "v2.2"))
+    model_path = validate_model_path(job)
+    if not model_path.exists():
+        raise FileNotFoundError(f"Model checkpoint tidak ditemukan: {model_path}")
+    version_tag = str(job.get("version", "v3.1"))
+    alias_map = build_eval_alias_map(LEXICON_PATH)
 
     use_rb = has_rubberband()
-    print(f"=== INFER {version_tag.upper()}: job={job['job_name']} preset={preset_name} rubberband={use_rb} ===", flush=True)
+    print(f"=== INFER {version_tag.upper()}: job={job['job_name']} preset={preset_name} model={model_path.name} rubberband={use_rb} ===", flush=True)
     print(f"Loading ChatterboxTTS + {model_path}...", flush=True)
     model = ChatterboxTTS.from_pretrained(device="cuda")
     sr = int(model.sr)
     st_dict = load_file(str(model_path), device="cuda")
-    model.t3.load_state_dict(st_dict, strict=False)
+    ckpt_info = load_t3_checkpoint_checked(model.t3, st_dict, model_path.name)
     model.t3.eval()
 
     print("Loading Whisper large-v3-turbo...", flush=True)
@@ -742,6 +843,7 @@ def main() -> int:
         override_word_map=override_word_map,
         seed_base=1500,
         tag_prefix="MAIN",
+        alias_map=alias_map,
     )
 
     basename = job["output_basename"]
@@ -756,6 +858,7 @@ def main() -> int:
         "job_name": job["job_name"],
         "version": version_tag,
         "model_path": str(model_path),
+        "model_checkpoint": ckpt_info,
         "rubberband_used": use_rb,
         "elapsed_sec": round(time.time() - t0, 2),
         "calibration": calib_info,

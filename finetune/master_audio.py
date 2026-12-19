@@ -13,10 +13,22 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 OUT_TEST_DIR = BASE_DIR / "out_test"
 
-MASTERING_PROFILES: dict[str, dict[str, str]] = {
+MASTERING_PROFILES: dict[str, dict] = {
     "masterA_jernih_padat": {
         "label": "Master A — Natural Padat & Jernih",
         "description": "Padat hangat di dada, artikulasi jernih, desis huruf S halus tanpa mengubah karakter asli.",
+        "pre_chain": (
+            "highpass=f=75:p=2,"
+            "equalizer=f=135:t=q:w=1.1:g=2.8,"
+            "equalizer=f=320:t=q:w=1.3:g=-1.5,"
+            "equalizer=f=2800:t=q:w=1.4:g=1.8,"
+            "deesser=i=0.55:m=0.6:f=0.5:s=o,"
+            "equalizer=f=6800:t=q:w=1.6:g=-3.5,"
+            "highshelf=f=9000:t=q:w=0.7:g=-2.5,"
+            "acompressor=threshold=0.10:ratio=2.8:attack=8:release=110:knee=4:makeup=1.35,"
+            "alimiter=limit=0.92:attack=3:release=40"
+        ),
+        "loudnorm_target": {"I": -14.0, "TP": -1.5, "LRA": 8.0},
         "filter_chain": (
             "highpass=f=75:p=2,"
             "equalizer=f=135:t=q:w=1.1:g=2.8,"
@@ -33,6 +45,18 @@ MASTERING_PROFILES: dict[str, dict[str, str]] = {
     "masterB_studio_tebal": {
         "label": "Master B — Studio Dokumenter Tebal",
         "description": "Lebih tebal dan dekat seperti mic broadcast, artikulasi tegas, huruf S sangat lembut.",
+        "pre_chain": (
+            "highpass=f=72:p=2,"
+            "equalizer=f=130:t=q:w=1.0:g=3.6,"
+            "equalizer=f=310:t=q:w=1.2:g=-2.2,"
+            "equalizer=f=2700:t=q:w=1.3:g=2.6,"
+            "acompressor=threshold=0.0794:ratio=3.5:attack=6:release=95:knee=4:makeup=1.55,"
+            "deesser=i=0.75:m=0.8:f=0.5:s=o,"
+            "equalizer=f=6600:t=q:w=1.5:g=-5.5,"
+            "highshelf=f=8500:t=q:w=0.7:g=-4.5,"
+            "alimiter=limit=0.90:attack=3:release=40"
+        ),
+        "loudnorm_target": {"I": -14.0, "TP": -1.5, "LRA": 6.0},
         "filter_chain": (
             "highpass=f=72:p=2,"
             "equalizer=f=130:t=q:w=1.0:g=3.6,"
@@ -49,6 +73,18 @@ MASTERING_PROFILES: dict[str, dict[str, str]] = {
     "master_dokumenter_dinamis": {
         "label": "Master Dinamis — Dokumenter Hangat & Bernafas",
         "description": "Menjaga dinamika naik-turun intonasi (LRA=10), dada hangat padat, huruf S halus post-kompresor.",
+        "pre_chain": (
+            "highpass=f=75:p=2,"
+            "equalizer=f=135:t=q:w=1.1:g=3.0,"
+            "equalizer=f=320:t=q:w=1.3:g=-1.8,"
+            "equalizer=f=2800:t=q:w=1.4:g=2.0,"
+            "acompressor=threshold=0.11:ratio=2.2:attack=10:release=120:knee=4:makeup=1.25,"
+            "deesser=i=0.65:m=0.7:f=0.5:s=o,"
+            "equalizer=f=6700:t=q:w=1.5:g=-4.5,"
+            "highshelf=f=8800:t=q:w=0.7:g=-3.0,"
+            "alimiter=limit=0.92:attack=3:release=40"
+        ),
+        "loudnorm_target": {"I": -14.0, "TP": -1.5, "LRA": 10.0},
         "filter_chain": (
             "highpass=f=75:p=2,"
             "equalizer=f=135:t=q:w=1.1:g=3.0,"
@@ -62,6 +98,13 @@ MASTERING_PROFILES: dict[str, dict[str, str]] = {
             "loudnorm=I=-14:TP=-1.5:LRA=10"
         ),
     },
+}
+
+MASTER_GATE_TARGETS: dict[str, float] = {
+    "lufs_min": -15.0,
+    "lufs_max": -13.0,
+    "tp_max_dbtp": -1.0,
+    "flat_factor_max": 0.0,
 }
 
 BAND_FILTERS: dict[str, str] = {
@@ -97,21 +140,152 @@ def run_ffmpeg(args: list[str], ffmpeg_bin: str) -> str:
     return proc.stderr
 
 
+def _parse_loudnorm_json(stderr_text: str) -> dict | None:
+    blocks = re.findall(r"\{[^{}]*\"input_i\"[^{}]*\}", stderr_text, flags=re.DOTALL)
+    if not blocks:
+        return None
+    try:
+        return json.loads(blocks[-1])
+    except json.JSONDecodeError:
+        return None
+
+
+def _to_float_or_none(val) -> float | None:
+    if val is None:
+        return None
+    try:
+        f = float(val)
+        if f != f or f == float("inf") or f == float("-inf"):
+            return None
+        return round(f, 2)
+    except (TypeError, ValueError):
+        return None
+
+
+def measure_loudness(audio_path: Path, ffmpeg_bin: str | None = None) -> dict[str, float | None]:
+    """Measure integrated LUFS, true peak (dBTP), and LRA (LU) via FFmpeg loudnorm JSON output."""
+    ff = ffmpeg_bin or find_ffmpeg()
+    err = run_ffmpeg(
+        ["-i", str(audio_path), "-af", "loudnorm=I=-14:TP=-1.5:LRA=10:print_format=json", "-f", "null", "-"],
+        ff,
+    )
+    parsed = _parse_loudnorm_json(err) or {}
+    return {
+        "integrated_lufs": _to_float_or_none(parsed.get("input_i")),
+        "true_peak_dbtp": _to_float_or_none(parsed.get("input_tp")),
+        "lra_lu": _to_float_or_none(parsed.get("input_lra")),
+    }
+
+
+def evaluate_master_gates(metrics: dict, loudness: dict[str, float | None]) -> dict:
+    """Verify written broadcast mastering gates (LUFS, true peak, clipping flat_factor)."""
+    failures: list[str] = []
+    lufs = loudness.get("integrated_lufs")
+    tp = loudness.get("true_peak_dbtp")
+    flat = (metrics.get("overall") or {}).get("flat_factor")
+
+    if lufs is None or not (MASTER_GATE_TARGETS["lufs_min"] <= lufs <= MASTER_GATE_TARGETS["lufs_max"]):
+        failures.append(f"integrated_lufs={lufs} di luar [{MASTER_GATE_TARGETS['lufs_min']}, {MASTER_GATE_TARGETS['lufs_max']}]")
+    if tp is None or tp > MASTER_GATE_TARGETS["tp_max_dbtp"]:
+        failures.append(f"true_peak_dbtp={tp} melebihi {MASTER_GATE_TARGETS['tp_max_dbtp']}")
+    if flat is None or flat > MASTER_GATE_TARGETS["flat_factor_max"]:
+        failures.append(f"flat_factor={flat} melebihi {MASTER_GATE_TARGETS['flat_factor_max']}")
+
+    return {
+        "passed": len(failures) == 0,
+        "failures": failures,
+        "targets": dict(MASTER_GATE_TARGETS),
+    }
+
+
 def apply_mastering(
     src_path: Path,
     dst_path: Path,
     profile_name: str,
     ffmpeg_bin: str | None = None,
-) -> Path:
+    return_info: bool = False,
+) -> Path | dict:
+    """Apply pre-chain EQ/comp/de-esser followed by true two-pass linear loudnorm."""
     if profile_name not in MASTERING_PROFILES:
         raise ValueError(f"Unknown mastering profile: {profile_name}")
     ff = ffmpeg_bin or find_ffmpeg()
-    chain = MASTERING_PROFILES[profile_name]["filter_chain"]
-    args = ["-i", str(src_path), "-af", chain, "-ar", "48000", "-ac", "1"]
-    if dst_path.suffix.lower() == ".mp3":
-        args.extend(["-b:a", "128k"])
-    args.append(str(dst_path))
-    run_ffmpeg(args, ff)
+    prof = MASTERING_PROFILES[profile_name]
+    pre_chain = prof["pre_chain"]
+    tgt = prof["loudnorm_target"]
+    tgt_i, tgt_tp, tgt_lra = tgt["I"], tgt["TP"], tgt["LRA"]
+
+    two_pass_used = False
+    pass1_stats: dict | None = None
+
+    with tempfile.TemporaryDirectory(prefix="beng_master2p_") as td:
+        # 1) Apply EQ/compressor/de-esser without trailing limiter first
+        eq_comp_parts = [p for p in pre_chain.split(",") if not p.strip().startswith("alimiter=")]
+        eq_comp = ",".join(eq_comp_parts)
+        p0_wav = Path(td) / "p0_eq_comp.wav"
+        run_ffmpeg(
+            ["-i", str(src_path), "-af", eq_comp, "-ar", "48000", "-ac", "1", "-c:a", "pcm_f32le", str(p0_wav)],
+            ff,
+        )
+
+        # 2) Pure linear gain staging into lookahead peak limiter (-2.0 dBFS = 0.794)
+        #    so quiet raw TTS WAVs (~-24 LUFS) land cleanly inside two-pass loudnorm headroom.
+        l0 = measure_loudness(p0_wav, ff)
+        l0_i = l0.get("integrated_lufs")
+        if l0_i is not None:
+            boost = max(-12.0, min(24.0, round((tgt_i + 1.5) - l0_i, 2)))
+            stage_flt = f"volume={boost}dB,alimiter=limit=0.794:attack=3:release=40:level=disabled"
+        else:
+            stage_flt = "alimiter=limit=0.794:attack=3:release=40:level=disabled"
+
+        pre_wav = Path(td) / "pre_chain.wav"
+        run_ffmpeg(
+            ["-i", str(p0_wav), "-af", stage_flt, "-ar", "48000", "-ac", "1", "-c:a", "pcm_f32le", str(pre_wav)],
+            ff,
+        )
+
+        # Pass 1: measure true pre-chain loudness parameters
+        p1_err = run_ffmpeg(
+            ["-i", str(pre_wav), "-af", f"loudnorm=I={tgt_i}:TP={tgt_tp}:LRA={tgt_lra}:print_format=json", "-f", "null", "-"],
+            ff,
+        )
+        pass1_stats = _parse_loudnorm_json(p1_err)
+
+        out_args = ["-i", str(pre_wav)]
+        in_i = _to_float_or_none(pass1_stats.get("input_i")) if pass1_stats else None
+        in_tp = _to_float_or_none(pass1_stats.get("input_tp")) if pass1_stats else None
+        in_lra = _to_float_or_none(pass1_stats.get("input_lra")) if pass1_stats else None
+        in_th = _to_float_or_none(pass1_stats.get("input_thresh")) if pass1_stats else None
+        in_off = _to_float_or_none(pass1_stats.get("target_offset")) if pass1_stats else None
+
+        if None not in (in_i, in_tp, in_lra, in_th, in_off):
+            ln_filter = (
+                f"loudnorm=I={tgt_i}:TP={tgt_tp}:LRA={tgt_lra}"
+                f":measured_I={in_i}:measured_TP={in_tp}:measured_LRA={in_lra}"
+                f":measured_thresh={in_th}:offset={in_off}:linear=true:print_format=summary"
+            )
+            two_pass_used = True
+        else:
+            ln_filter = f"loudnorm=I={tgt_i}:TP={tgt_tp}:LRA={tgt_lra}"
+
+        out_args.extend(["-af", ln_filter, "-ar", "48000", "-ac", "1"])
+        if dst_path.suffix.lower() == ".mp3":
+            out_args.extend(["-b:a", "128k"])
+        out_args.append(str(dst_path))
+        try:
+            run_ffmpeg(out_args, ff)
+        except RuntimeError:
+            if not two_pass_used:
+                raise
+            # Safe fallback to single-pass if FFmpeg rejects linear mode on degenerate short audio
+            two_pass_used = False
+            fb_args = ["-i", str(pre_wav), "-af", f"loudnorm=I={tgt_i}:TP={tgt_tp}:LRA={tgt_lra}", "-ar", "48000", "-ac", "1"]
+            if dst_path.suffix.lower() == ".mp3":
+                fb_args.extend(["-b:a", "128k"])
+            fb_args.append(str(dst_path))
+            run_ffmpeg(fb_args, ff)
+
+    if return_info:
+        return {"path": dst_path, "two_pass_used": two_pass_used, "pass1": pass1_stats}
     return dst_path
 
 
@@ -338,13 +512,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="FFmpeg broadcast mastering for beng-voice")
     parser.add_argument("--input", type=Path, help="Optional single input audio file")
     parser.add_argument("--output", type=Path, help="Optional single output audio file")
-    parser.add_argument("--profile", choices=list(MASTERING_PROFILES.keys()), default="masterA_jernih_padat")
+    parser.add_argument("--profile", choices=list(MASTERING_PROFILES.keys()), default="master_dokumenter_dinamis")
     args = parser.parse_args()
 
     if args.input and args.output:
         ff = find_ffmpeg()
-        apply_mastering(args.input, args.output, args.profile, ff)
+        info = apply_mastering(args.input, args.output, args.profile, ff, return_info=True)
         metrics = measure_audio_metrics(args.output, ff)
+        loudness = measure_loudness(args.output, ff)
+        gates = evaluate_master_gates(metrics, loudness)
+        metrics["two_pass_used"] = info["two_pass_used"]
+        metrics["loudness"] = loudness
+        metrics["gates"] = gates
         print(json.dumps(metrics, indent=2))
     else:
         run_default_ab_test()

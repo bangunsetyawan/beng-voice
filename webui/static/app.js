@@ -24,10 +24,21 @@ const PAUSE_SLIDERS = [
   ["pause_paragraph_sec", "Antar-paragraf"],
 ];
 
-async function api(path, body) {
-  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+const TOKEN_KEY = "bengvoice.token";
+async function api(path, body, _retried = false) {
+  const headers = {};
+  const tok = sessionStorage.getItem(TOKEN_KEY);
+  if (tok) headers["X-Auth-Token"] = tok;
+  const opt = body === undefined ? { headers } : { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) };
   const r = await fetch(path, opt);
   const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && data.auth_required && !_retried) {
+    const entered = prompt("Masukkan token akses beng-voice (tercetak di konsol server):");
+    if (entered && entered.trim()) {
+      sessionStorage.setItem(TOKEN_KEY, entered.trim());
+      return api(path, body, true);
+    }
+  }
   if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
   return data;
 }
@@ -326,8 +337,14 @@ function renderResults(job) {
   html += audioRow(job, "master_mp3", "🎧 Hasil mastering") + audioRow(job, "raw_mp3", "Mentah (Colab, -14 LUFS)");
   if (job.outputs?.raw_wav) html += `<p class="muted small">WAV mentah: <a href="/out/${encodeURIComponent(job.id)}/${encodeURIComponent(job.outputs.raw_wav)}" download>${esc(job.outputs.raw_wav)}</a></p>`;
   const kv = [];
-  if (r.total_duration_sec != null) kv.push(["Durasi", fmtSec(r.total_duration_sec)], ["Tempo", `${r.overall_wpm} WPM`], ["Rentang nada", `${r.range_semitone} st`], ["Akurasi kata (chunk)", r.mean_chunk_word_similarity], ["Retry / flag", `${r.total_retries} / ${r.total_hallucination_flags}`]);
-  if (ms.profile) kv.push(["Dada 80–220 Hz", `${ms.body_delta_db > 0 ? "+" : ""}${ms.body_delta_db} dB`], ["Sibilance 5–9 kHz", `${ms.sib_peak_delta_db} dB`], ["Flat factor", ms.flat_factor]);
+  if (r.total_duration_sec != null) {
+    const retriesTxt = r.total_attempts_paid != null ? `${r.total_retries_paid ?? r.total_retries} (${r.total_attempts_paid} percobaan)` : `${r.total_retries}`;
+    kv.push(["Durasi", fmtSec(r.total_duration_sec)], ["Tempo", `${r.overall_wpm} WPM`], ["Rentang nada", `${r.range_semitone} st`], ["Akurasi kata (chunk)", r.mean_chunk_word_similarity], ["Retry / flag", `${retriesTxt} / ${r.total_hallucination_flags}`]);
+    if (r.needs_review_count) kv.push(["Perlu cek telinga", `${r.needs_review_count} chunk`]);
+  }
+  if (ms.profile) {
+    kv.push(["Loudness", ms.integrated_lufs != null ? `${ms.integrated_lufs} LUFS` : "-"], ["True Peak / LRA", `${ms.true_peak_dbtp ?? "-"} dBTP · LRA ${ms.lra_lu ?? "-"}`], ["Gerbang mastering", ms.gates_passed ? "LOLOS (2-pass)" : `GAGAL (${(ms.gate_failures || []).join("; ")})`], ["Dada 80–220 Hz", `${ms.body_delta_db > 0 ? "+" : ""}${ms.body_delta_db} dB`], ["Sibilance 5–9 kHz", `${ms.sib_peak_delta_db} dB`], ["Flat factor", ms.flat_factor]);
+  }
   if (job.ccu_used != null) kv.push(["CCU terpakai", job.ccu_used], ["Saldo akhir", job.ccu_after]);
   if (job.metrics?.wall_sec) kv.push(["Total waktu", fmtSec(job.metrics.wall_sec)]);
   if (kv.length) html += `<div class="kv">${kv.map(([k, v]) => `<div>${esc(k)}<b>${esc(v)}</b></div>`).join("")}</div>`;

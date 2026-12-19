@@ -51,8 +51,17 @@ DEFAULT_MODEL = "v3_1"
 DEFAULT_PRESET = "narator_hidup_v31"
 DEFAULT_MASTER = "master_dokumenter_dinamis"
 
-# Sama persis dengan infer_v2.py
-STYLE_TO_PRESET = {"pelan": "tenang_pelan", "tenang": "tenang_pelan", "narator": "narator_standar", "tegas": "tegas_berenergi"}
+_OAUTH_URL_RE = re.compile(
+    r"(https://(?:accounts\.google\.com|colab\.research\.google\.com)[^\s\"']+?)\?[^\s\"']+",
+    flags=re.IGNORECASE,
+)
+
+
+def redact_oauth_url(text: str | None) -> str | None:
+    """Redact OAuth query parameters/tokens before persisting logs or state.json to disk."""
+    if text is None:
+        return None
+    return _OAUTH_URL_RE.sub(r"\1?[REDACTED]", text)
 
 PARAM_LIMITS = {
     "exaggeration": (0.20, 0.95),
@@ -368,37 +377,22 @@ def preview(params: dict) -> dict:
         tmp_lex = write_job_lexicons(WEBUI / "_tmp_preview", q_boost, e_boost)
         tn._ETALING_CACHE.clear()
         for s_idx, sec in enumerate(sections):
-            chunks = tn.split_script_chunks(sec, str(tmp_lex))
+            chunks = tn.split_script_chunks(sec, str(tmp_lex), preset=eff)
             for c_idx, ch in enumerate(chunks):
                 last_sec = s_idx == len(sections) - 1
                 last_chunk = c_idx == len(chunks) - 1
-                active = eff
                 style = ch.get("style_override")
-                if style and STYLE_TO_PRESET.get(style) in presets_cfg["presets"]:
-                    active = presets_cfg["presets"][STYLE_TO_PRESET[style]]
+                active = tn.resolve_style_preset(eff, style)
                 punct = ch.get("punct_type", "period")
                 exag = min(0.95, max(0.20, float(active["exaggeration"]) + float(ch["exag_delta"]) + (0.03 if punct == "clause" else 0.0)))
-                ep = ch.get("explicit_pause_sec")
-                if last_sec and last_chunk:
-                    pause = 0.0
-                elif ep is not None:
-                    pause = float(ep)
-                elif last_chunk:
-                    pause = float(active.get("pause_paragraph_sec", 0.88))
-                else:
-                    pause = float(active.get({
-                        "question": "pause_question_sec",
-                        "exclamation": "pause_exclamation_sec",
-                        "colon": "pause_colon_sec",
-                        "paragraph": "pause_paragraph_sec",
-                        "clause": "pause_clause_sec",
-                    }.get(punct, "pause_sentence_sec"), 0.46))
+                pause = tn.resolve_chunk_pause(ch, active, is_last_chunk_of_sec=last_chunk, is_final_global_chunk=(last_sec and last_chunk))
                 total_pause += pause
                 total_words += len(ch["tts_text"].split())
                 rows.append({
                     "section": s_idx + 1,
                     "chunk": c_idx + 1,
                     "tts_text": ch["tts_text"],
+                    "word_count": ch["word_count"],
                     "punct_type": punct,
                     "style_override": style,
                     "exaggeration": round(exag, 3),
@@ -481,7 +475,8 @@ class Job:
 
     # -- state
     def log(self, msg: str) -> None:
-        line = f"[{_dt.datetime.now().strftime('%H:%M:%S')}] {msg}"
+        safe_msg = redact_oauth_url(msg) or ""
+        line = f"[{_dt.datetime.now().strftime('%H:%M:%S')}] {safe_msg}"
         with self._lock:
             self.logs.append(line)
             if len(self.logs) > 600:
@@ -502,9 +497,10 @@ class Job:
         if self.cancel_event.is_set():
             raise Cancelled("Dibatalkan oleh pengguna")
 
-    def to_dict(self, full_logs: bool = False) -> dict:
+    def to_dict(self, full_logs: bool = False, for_disk: bool = False) -> dict:
         with self._lock:
             logs = list(self.logs if full_logs else self.logs[-120:])
+        oauth_out = redact_oauth_url(self.oauth_url) if for_disk else (self.oauth_url if self.status == "need_oauth" else None)
         return {
             "id": self.id,
             "basename": self.basename,
@@ -512,7 +508,7 @@ class Job:
             "session": self.session,
             "status": self.status,
             "steps": [{"key": k, "label": lbl, "state": self.steps[k], "note": self.step_notes.get(k, "")} for k, lbl in STEPS],
-            "oauth_url": self.oauth_url,
+            "oauth_url": oauth_out,
             "outputs": self.outputs,
             "metrics": self.metrics,
             "render_info": self.render_info,
@@ -531,7 +527,7 @@ class Job:
 
     def save(self) -> None:
         try:
-            write_json(self.dir / "state.json", self.to_dict(full_logs=True))
+            write_json(self.dir / "state.json", self.to_dict(full_logs=True, for_disk=True))
         except OSError:
             pass
 
@@ -796,14 +792,22 @@ class Job:
             rep = load_json(self.out_dir / wanted["report"][1])
             self.metrics["render"] = {k: rep.get(k) for k in (
                 "total_duration_sec", "total_words", "overall_wpm", "mean_chunk_word_similarity",
-                "mean_section_word_similarity", "total_retries", "total_hallucination_flags", "elapsed_sec", "rubberband_used")}
+                "mean_section_word_similarity", "total_retries", "total_retries_paid", "total_attempts_paid",
+                "total_hallucination_flags", "needs_review_count", "elapsed_sec", "rubberband_used")}
             self.metrics["render"]["range_semitone"] = (rep.get("overall_pitch") or {}).get("range_semitone")
             self.metrics["render"]["p50_hz"] = (rep.get("overall_pitch") or {}).get("p50_hz")
             low = []
             for s in rep.get("sections", []):
                 for c in s.get("chunks", []):
-                    if c.get("word_similarity", 1.0) < 0.95:
-                        low.append({"s": s["section"], "c": c["chunk_index"], "tts": c["tts_text"], "asr": c["asr_text"], "word": c["word_similarity"]})
+                    if c.get("needs_review") or c.get("word_similarity", 1.0) < 0.95:
+                        low.append({
+                            "s": s["section"],
+                            "c": c["chunk_index"],
+                            "tts": c["tts_text"],
+                            "asr": c["asr_text"],
+                            "word": c["word_similarity"],
+                            "flags": c.get("hallucination_flags") or [],
+                        })
             self.metrics["low_chunks"] = low
         except Exception as exc:  # noqa: BLE001
             self.log(f"Laporan tidak terbaca: {exc}")
@@ -898,35 +902,35 @@ class Job:
         t = time.time()
         dst = self.out_dir / f"{self.basename}_{master}_128k.mp3"
         ff = master_audio.find_ffmpeg()
-        with tempfile.TemporaryDirectory(prefix="bv_mst_") as td:
-            src_for_master = self.master_src
-            if self.master_src.suffix.lower() == ".wav":
-                norm_wav = Path(td) / "norm_lufs14.wav"
-                master_audio.run_ffmpeg(
-                    ["-i", str(self.master_src), "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "1", str(norm_wav)],
-                    ff,
-                )
-                src_for_master = norm_wav
-            master_audio.apply_mastering(src_for_master, dst, master, ff)
-            self.outputs["master_mp3"] = dst.name
-            try:
-                m_raw = master_audio.measure_audio_metrics(src_for_master, ff)
-                m_mst = master_audio.measure_audio_metrics(dst, ff)
-                b_raw = m_raw["bands"]["body_80_220Hz"]["rms_db"]
-                b_mst = m_mst["bands"]["body_80_220Hz"]["rms_db"]
-                s_raw = m_raw["bands"]["sib_5k_9kHz"]["peak_db"]
-                s_mst = m_mst["bands"]["sib_5k_9kHz"]["peak_db"]
-                self.metrics["mastering"] = {
-                    "profile": master,
-                    "duration_sec": m_mst["duration_sec"],
-                    "bytes": m_mst["bytes"],
-                    "flat_factor": m_mst["overall"]["flat_factor"],
-                    "peak_db": m_mst["overall"]["peak_db"],
-                    "body_delta_db": round(b_mst - b_raw, 2) if (b_raw is not None and b_mst is not None) else None,
-                    "sib_peak_delta_db": round(s_mst - s_raw, 2) if (s_raw is not None and s_mst is not None) else None,
-                }
-            except Exception as exc:  # noqa: BLE001
-                self.log(f"Metrik mastering gagal dihitung: {exc}")
+        src_for_master = self.master_src
+        mst_info = master_audio.apply_mastering(src_for_master, dst, master, ff, return_info=True)
+        self.outputs["master_mp3"] = dst.name
+        try:
+            m_raw = master_audio.measure_audio_metrics(src_for_master, ff)
+            m_mst = master_audio.measure_audio_metrics(dst, ff)
+            loud = master_audio.measure_loudness(dst, ff)
+            gates = master_audio.evaluate_master_gates(m_mst, loud)
+            b_raw = m_raw["bands"]["body_80_220Hz"]["rms_db"]
+            b_mst = m_mst["bands"]["body_80_220Hz"]["rms_db"]
+            s_raw = m_raw["bands"]["sib_5k_9kHz"]["peak_db"]
+            s_mst = m_mst["bands"]["sib_5k_9kHz"]["peak_db"]
+            self.metrics["mastering"] = {
+                "profile": master,
+                "two_pass_used": bool(mst_info.get("two_pass_used")),
+                "duration_sec": m_mst["duration_sec"],
+                "bytes": m_mst["bytes"],
+                "flat_factor": m_mst["overall"]["flat_factor"],
+                "peak_db": m_mst["overall"]["peak_db"],
+                "integrated_lufs": loud.get("integrated_lufs"),
+                "true_peak_dbtp": loud.get("true_peak_dbtp"),
+                "lra_lu": loud.get("lra_lu"),
+                "gates_passed": gates["passed"],
+                "gate_failures": gates["failures"],
+                "body_delta_db": round(b_mst - b_raw, 2) if (b_raw is not None and b_mst is not None) else None,
+                "sib_peak_delta_db": round(s_mst - s_raw, 2) if (s_raw is not None and s_mst is not None) else None,
+            }
+        except Exception as exc:  # noqa: BLE001
+            self.log(f"Metrik mastering gagal dihitung: {exc}")
         self.set_step("mastering", "done", f"{dst.name} ({time.time() - t:.1f}s)")
         self.log(f"Mastering selesai: {dst.name}")
 

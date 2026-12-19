@@ -101,7 +101,7 @@
     "sedikit-sedikit": "sedikit sedikit"
   },
   "punctuation_rules": {
-    "split_max_words": 26,
+    "split_max_words": 20,
     "split_clause_min_words": 8,
     "min_clause_words": 3,
     "merge_clause_max_words": 8,

@@ -12,6 +12,144 @@ _JEDA_SPLIT_RE = re.compile(r"(\[jeda:\s*[0-9]+(?:\.[0-9]+)?\s*\])", flags=re.IG
 _JEDA_VAL_RE = re.compile(r"^\[jeda:\s*([0-9]+(?:\.[0-9]+)?)\s*\]$", flags=re.IGNORECASE)
 _ID_ONES = ("", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan")
 
+STYLE_DELTAS: dict[str, dict[str, float]] = {
+    "narator": {},
+    "tenang": {"exaggeration_delta": -0.14, "speed_delta": -0.04, "pitch_semitone_delta": -0.25, "pause_mult": 1.15},
+    "pelan": {"exaggeration_delta": -0.14, "speed_delta": -0.04, "pitch_semitone_delta": -0.25, "pause_mult": 1.15},
+    "tegas": {"exaggeration_delta": 0.10, "speed_delta": 0.02, "pitch_semitone_delta": 0.15, "pause_mult": 0.92},
+}
+
+_PAUSE_KEY_BY_PUNCT: dict[str, tuple[str, float]] = {
+    "question": ("pause_question_sec", 0.68),
+    "exclamation": ("pause_exclamation_sec", 0.56),
+    "colon": ("pause_colon_sec", 0.42),
+    "paragraph": ("pause_paragraph_sec", 0.88),
+    "clause": ("pause_clause_sec", 0.22),
+    "period": ("pause_sentence_sec", 0.46),
+}
+
+_NATURAL_BREAK_WORDS = {
+    "dan", "atau", "tapi", "tetapi", "namun", "sedangkan", "sementara",
+    "karena", "sebab", "sehingga", "agar", "supaya", "kalau", "jika",
+    "ketika", "saat", "lalu", "kemudian", "yang", "untuk", "dengan",
+    "tanpa", "sebelum", "sesudah", "setelah", "hingga", "sampai",
+}
+
+_NON_ALIAS_SHORT_ID = {
+    "yg", "dgn", "utk", "dlm", "tsb", "dsb", "dll", "dkk",
+    "enggak", "nggak", "gak", "ngga", "gimana", "sebetulnya", "kayak", "banget", "rp",
+}
+
+
+def resolve_style_preset(base_preset: dict[str, Any], style_override: str | None) -> dict[str, Any]:
+    """Apply style tag ([tenang]/[narator]/[tegas]/[pelan]) as a delta while preserving base ref."""
+    eff = dict(base_preset)
+    if not style_override:
+        return eff
+    delta = STYLE_DELTAS.get(style_override.strip().lower())
+    if not delta:
+        return eff
+    if "exaggeration_delta" in delta:
+        eff["exaggeration"] = round(max(0.20, min(0.95, float(eff.get("exaggeration", 0.60)) + delta["exaggeration_delta"])), 3)
+    if "speed_delta" in delta:
+        eff["speed"] = round(max(0.80, min(1.20, float(eff.get("speed", 1.00)) + delta["speed_delta"])), 3)
+    if "pitch_semitone_delta" in delta:
+        eff["pitch_semitone"] = round(max(-3.0, min(3.0, float(eff.get("pitch_semitone", 0.0)) + delta["pitch_semitone_delta"])), 3)
+    pause_mult = delta.get("pause_mult")
+    if pause_mult is not None:
+        for pk, (_, default_v) in _PAUSE_KEY_BY_PUNCT.items():
+            key_name = _PAUSE_KEY_BY_PUNCT[pk][0]
+            eff[key_name] = round(max(0.0, min(4.0, float(eff.get(key_name, default_v)) * pause_mult)), 3)
+    return eff
+
+
+def resolve_chunk_pause(
+    chunk: dict[str, Any],
+    active_preset: dict[str, Any],
+    is_last_chunk_of_sec: bool,
+    is_final_global_chunk: bool,
+) -> float:
+    """Single source of truth for pause duration after a chunk across normalizer, infer_v2, and Web UI."""
+    if is_final_global_chunk:
+        return 0.0
+    explicit_pause = chunk.get("explicit_pause_sec")
+    if explicit_pause is not None:
+        return round(max(0.0, float(explicit_pause)), 3)
+    if is_last_chunk_of_sec:
+        return round(float(active_preset.get("pause_paragraph_sec", 0.88)), 3)
+    punct_type = str(chunk.get("punct_type", "period"))
+    key_name, fallback = _PAUSE_KEY_BY_PUNCT.get(punct_type, ("pause_sentence_sec", 0.46))
+    return round(float(active_preset.get(key_name, fallback)), 3)
+
+
+def _norm_alias_key(text: str) -> str:
+    t = text.lower().replace("é", "e").replace("è", "e").replace("ê", "e")
+    t = t.replace("—", " ").replace("–", " ").replace("-", " ")
+    t = re.sub(r"[^a-z0-9\s]", " ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def build_eval_alias_map(lexicon_path: Path | str | None = None) -> dict[str, str]:
+    """Build canonical ASR alias map so phonetic lexicon respellings match Whisper transcriptions."""
+    lex = load_lexicon(lexicon_path)
+    aliases: dict[str, str] = {
+        "ey ai": "ai",
+        "ei ai": "ai",
+        "e i": "ai",
+        "e ai": "ai",
+    }
+    for section_key in ("word_replacements", "phrase_replacements"):
+        for src, dst in (lex.get(section_key) or {}).items():
+            src_n = _norm_alias_key(src)
+            dst_n = _norm_alias_key(dst)
+            if not src_n or not dst_n or src_n == dst_n:
+                continue
+            if src_n in _NON_ALIAS_SHORT_ID:
+                continue
+            if src_n.isdigit():
+                continue
+            if any(c.isupper() for c in src) or len(dst_n.split()) > len(src_n.split()) or src_n != dst_n:
+                # Skip Indonesian reduplications (src "terus-menerus" == dst "terus menerus" already filtered above)
+                aliases[dst_n] = src_n
+    for k, v in (lex.get("asr_aliases") or {}).items():
+        kn, vn = _norm_alias_key(k), _norm_alias_key(v)
+        if kn and vn and kn != vn:
+            aliases[kn] = vn
+    return aliases
+
+
+def _split_long_clause(clause: str, max_words: int, min_clause_words: int = 4) -> list[str]:
+    """Recursively split any clause longer than max_words at natural Indonesian conjunctions."""
+    words = clause.split()
+    if max_words <= 0 or len(words) <= max_words:
+        return [clause]
+
+    target = len(words) // 2
+    lo = max(min_clause_words, len(words) - max_words)
+    hi = min(max_words, len(words) - min_clause_words)
+    if lo > hi:
+        lo = min(max_words, max(1, min_clause_words))
+        hi = min(max_words, len(words) - 1)
+
+    best_idx: int | None = None
+    best_dist = 10**9
+    for idx in range(lo, hi + 1):
+        w_clean = re.sub(r"[^a-zA-ZÀ-ÿ]", "", words[idx]).lower()
+        if w_clean in _NATURAL_BREAK_WORDS:
+            dist = abs(idx - target)
+            if dist < best_dist:
+                best_dist = dist
+                best_idx = idx
+
+    if best_idx is None:
+        best_idx = min(max_words, max(lo, target))
+
+    left = " ".join(words[:best_idx]).strip()
+    right = " ".join(words[best_idx:]).strip()
+    if not left or not right:
+        return [clause]
+    return _split_long_clause(left, max_words, min_clause_words) + _split_long_clause(right, max_words, min_clause_words)
+
 
 def _expand_year_id(year: int) -> str:
     """Expand 4-digit years 2000-2099 into joined Indonesian spoken format."""
@@ -199,10 +337,12 @@ def split_script_chunks(
     text: str,
     lexicon_path: Path | str | None = None,
     override_word_map: dict[str, str] | None = None,
+    preset: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """Split a script into expressive, punctuation- and [jeda:X]-aware chunks ready for T3 synthesis."""
+    """Split a script into expressive, punctuation-, max-word-, and [jeda:X]-aware chunks ready for T3 synthesis."""
     lex = load_lexicon(lexicon_path)
     rules = lex.get("punctuation_rules", {})
+    split_max_words = int(rules.get("split_max_words", 20))
     clause_min_sent_words = int(rules.get("split_clause_min_words", 11))
     min_clause_words = int(rules.get("min_clause_words", 4))
     merge_clause_max_words = int(rules.get("merge_clause_max_words", 10))
@@ -259,6 +399,12 @@ def split_script_chunks(
         else:
             sub_parts = [norm_sent]
 
+        # Enforce split_max_words on every sub-part (even without punctuation)
+        bounded_parts: list[str] = []
+        for sp in sub_parts:
+            bounded_parts.extend(_split_long_clause(sp, split_max_words, min_clause_words))
+        sub_parts = bounded_parts
+
         for p_idx, part in enumerate(sub_parts):
             is_last_part = p_idx == len(sub_parts) - 1
             stripped = part.rstrip()
@@ -276,27 +422,21 @@ def split_script_chunks(
 
             if not is_last_part:
                 punct_type = "clause"
-                pause = float(rules.get("pause_after_clause_sec", 0.22))
             elif chunk_explicit_pause is not None:
                 punct_type = "explicit_tag"
-                pause = float(chunk_explicit_pause)
             elif is_para_end and len(paragraphs) > 1:
                 punct_type = "paragraph"
-                pause = float(rules.get("pause_after_paragraph_sec", 0.88))
             elif is_q:
                 punct_type = "question"
-                pause = float(rules.get("pause_after_question_sec", 0.68))
             elif is_e:
                 punct_type = "exclamation"
-                pause = float(rules.get("pause_after_exclamation_sec", 0.56))
             elif is_colon:
                 punct_type = "colon"
-                pause = float(rules.get("pause_after_colon_sec", 0.42))
             else:
                 punct_type = "period"
-                pause = float(rules.get("pause_after_period_sec", 0.46))
 
-            chunks.append({
+            is_closing_chunk = is_closing and is_last_part
+            chunk_obj: dict[str, Any] = {
                 "index": len(chunks) + 1,
                 "raw_text": orig_sent if is_last_part else part,
                 "tts_text": part,
@@ -306,11 +446,35 @@ def split_script_chunks(
                 "style_override": style_override,
                 "is_question": is_q,
                 "is_exclamation": is_e,
-                "is_closing": is_closing and is_last_part,
+                "is_closing": is_closing_chunk,
                 "exag_delta": round(exag_delta, 3),
-                "speed_mult": close_speed if (is_closing and is_last_part) else 1.0,
-                "recommended_pause": 0.0 if (is_closing and is_last_part) else pause,
-            })
+                "speed_mult": close_speed if is_closing_chunk else 1.0,
+            }
+            if preset is not None:
+                active_p = resolve_style_preset(preset, style_override)
+                pause = resolve_chunk_pause(
+                    chunk_obj,
+                    active_p,
+                    is_last_chunk_of_sec=(is_para_end and is_last_part),
+                    is_final_global_chunk=is_closing_chunk,
+                )
+            else:
+                fallback_preset = {
+                    "pause_clause_sec": float(rules.get("pause_after_clause_sec", 0.22)),
+                    "pause_colon_sec": float(rules.get("pause_after_colon_sec", 0.42)),
+                    "pause_sentence_sec": float(rules.get("pause_after_period_sec", 0.46)),
+                    "pause_exclamation_sec": float(rules.get("pause_after_exclamation_sec", 0.56)),
+                    "pause_question_sec": float(rules.get("pause_after_question_sec", 0.68)),
+                    "pause_paragraph_sec": float(rules.get("pause_after_paragraph_sec", 0.88)),
+                }
+                pause = resolve_chunk_pause(
+                    chunk_obj,
+                    fallback_preset,
+                    is_last_chunk_of_sec=(is_para_end and is_last_part and len(paragraphs) > 1),
+                    is_final_global_chunk=is_closing_chunk,
+                )
+            chunk_obj["recommended_pause"] = pause
+            chunks.append(chunk_obj)
     return chunks
 
 
