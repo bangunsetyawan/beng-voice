@@ -320,6 +320,43 @@ def save_lexicon(kind: str, entries: dict) -> dict:
     return {"saved": len(clean), "backup": str(bk.relative_to(BASE))}
 
 
+def add_lexicon_entry(kind: str, key: str, value: str) -> dict:
+    """Add or update a single lexicon entry cleanly with automatic backup."""
+    k2, v2 = str(key or "").strip(), str(value or "").strip()
+    if not k2 or not v2:
+        raise ValueError("Kata dan ejaan pengganti wajib diisi")
+    if len(k2) > 80 or len(v2) > 120:
+        raise ValueError("Entri terlalu panjang")
+    if kind in ("word", "phrase"):
+        data = load_json(LEXICON_PATH)
+        sec_key = "word_replacements" if kind == "word" else "phrase_replacements"
+        bk = backup_file(LEXICON_PATH)
+        data.setdefault(sec_key, {})[k2] = v2
+        write_json(LEXICON_PATH, data)
+    elif kind == "etaling":
+        kl = k2.lower()
+        if not re.fullmatch(r"[a-z]+", kl):
+            raise ValueError("Kunci e-taling harus huruf kecil tanpa spasi")
+        data = load_json(ETALING_PATH)
+        bk = backup_file(ETALING_PATH)
+        data.setdefault("exact_words", {})[kl] = v2
+        write_json(ETALING_PATH, data)
+    else:
+        raise ValueError("kind harus word/phrase/etaling")
+    tn._ETALING_CACHE.clear()
+    bk_str = str(bk.relative_to(BASE)) if bk.is_relative_to(BASE) else str(bk)
+    return {"ok": True, "kind": kind, "key": k2, "value": v2, "backup": bk_str}
+
+
+def preview_table_conversion(text: str) -> dict:
+    """Return approved template conversion for all detected Markdown/tab tables in text."""
+    tables = tn.detect_tables(text or "")
+    converted = text or ""
+    for tb in tables:
+        converted = converted.replace(tb["raw"], tb["suggested_narration"], 1)
+    return {"tables_count": len(tables), "tables": tables, "converted_text": converted}
+
+
 def effective_preset(params: dict) -> tuple[str, dict, dict]:
     presets_cfg = load_json(PRESETS_PATH)
     name = params.get("preset") or DEFAULT_PRESET
@@ -402,6 +439,7 @@ def preview(params: dict) -> dict:
     # Perkiraan kasar: render v3.1 'narator_hidup_v31' terukur ~97 WPM pada speed 0.98 (sudah termasuk jeda).
     est_wpm = 99.0 * float(eff.get("speed", 1.0))
     est_sec = (total_words / est_wpm) * 60.0 if est_wpm else 0.0
+    audit = tn.audit_script(text, str(WEBUI / "_tmp_preview" / "pronunciation_lexicon.json"), preset=eff)
     return {
         "preset": name,
         "effective_preset": eff,
@@ -412,6 +450,7 @@ def preview(params: dict) -> dict:
         "total_words": total_words,
         "total_pause_sec": round(total_pause, 2),
         "estimated_duration_sec": round(est_sec, 1),
+        "audit": audit,
     }
 
 

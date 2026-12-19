@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const markE = (s) => esc(s).replace(/([^\s,.!?;:]*[éÉ][^\s,.!?;:]*)/g, "<mark>$1</mark>");
 const fmtSec = (s) => (s == null ? "-" : s >= 60 ? `${Math.floor(s / 60)}m ${Math.round(s % 60)}d` : `${Math.round(s)}d`);
 
-const S = { init: null, lex: null, lexKind: "word", lexRows: [], pollTimer: null, lastJobStatus: null };
+const S = { init: null, lex: null, lexKind: "word", lexRows: [], pollTimer: null, lastJobStatus: null, lastColabPollAt: 0 };
 const DRAFT_KEY = "bengvoice.draft.v1";
 
 const MAIN_SLIDERS = [
@@ -212,25 +212,88 @@ function switchTab(name) {
   if (name === "riwayat") loadHistory();
 }
 
-// ------------------------------------------------------------------ preview
+// ------------------------------------------------------------------ preview & pra-audit
 async function doPreview() {
   const box = $("#previewBox");
   try {
     const r = await api("/api/preview", params());
+    const a = r.audit || { status: "green", blockers: [], warnings: [], unknown_terms: [], table_suggestions: [], ambiguous_conventions: [] };
+    const statusLabel = a.status === "red"
+      ? "🔴 Ada masalah kritis — perbaiki dulu sebelum bakar CCU"
+      : a.status === "yellow"
+        ? "🟡 Siap dengan catatan — cek kamus / ritme di bawah"
+        : "🟢 Naskah bersih & siap render (0 digit mentah)";
+
+    let auditHtml = `<div class="audit-box ${esc(a.status)}">
+      <div class="audit-head"><b>${statusLabel}</b>
+        <span class="muted small">Estimasi CCU: ~${a.estimated_ccu_render ?? "-"} (render) · ~${a.estimated_ccu_with_startup ?? "-"} (termasuk startup VM)</span>
+      </div>`;
+
+    if (a.blockers?.length) {
+      auditHtml += `<ul class="audit-list red">${a.blockers.map((b) => `<li>${esc(b.message)}</li>`).join("")}</ul>`;
+    }
+    if (a.table_suggestions?.length) {
+      auditHtml += `<div class="table-sug"><b>Pratinjau konversi tabel (templat objektif per baris):</b>\n${esc(a.table_suggestions.map((t) => t.suggested_narration).join("\n\n"))}</div>
+        <button class="btn small primary" id="btnApproveTable">Terapkan konversi tabel (persetujuan saya)</button>`;
+    }
+    if (a.warnings?.length) {
+      auditHtml += `<ul class="audit-list yellow">${a.warnings.map((w) => `<li>${esc(w.message)}</li>`).join("")}</ul>`;
+    }
+    if (a.unknown_terms?.length) {
+      auditHtml += `<div class="small muted" style="margin-top:6px">Tambahkan cepat istilah asing/singkatan ke Kamus:</div>` +
+        a.unknown_terms.slice(0, 10).map((term) => `<div class="unk-row">
+          <span class="tag">${esc(term)}</span> →
+          <input data-unk-term="${esc(term)}" placeholder="ejaan dibaca…">
+          <button class="btn small" data-unk-save="${esc(term)}">+ Simpan ke Kamus</button>
+        </div>`).join("");
+    }
+    if (a.ambiguous_conventions?.length) {
+      auditHtml += `<details><summary>Catatan konvensi pelafalan ambigu (${a.ambiguous_conventions.length})</summary><ul class="audit-list">${a.ambiguous_conventions.map((c) => `<li><b>${esc(c.label)}:</b> default <i>${esc(c.default_behavior)}</i> (${esc(c.alternative)})</li>`).join("")}</ul></details>`;
+    }
+    auditHtml += `</div>`;
+
     const rows = r.chunks.map((c) => `<tr>
       <td class="muted">${c.section}.${c.chunk}</td>
       <td>${markE(c.tts_text)}${c.style_override ? ` <span class="tag">${esc(c.style_override)}</span>` : ""}</td>
       <td><span class="tag">${esc(c.punct_type)}</span></td>
       <td>${c.exaggeration.toFixed(2)}</td>
       <td>${c.pause_after_sec.toFixed(2)}s</td></tr>`).join("");
-    box.innerHTML = `<div class="kv">
+    box.innerHTML = `${auditHtml}<div class="kv">
         <div>Bagian<b>${r.sections}</b></div><div>Chunk<b>${r.chunks.length}</b></div>
         <div>Kata<b>${r.total_words}</b></div><div>Total jeda<b>${r.total_pause_sec}s</b></div>
         <div>Perkiraan durasi<b>~${fmtSec(r.estimated_duration_sec)}</b></div></div>
       <p class="muted small">Teks di bawah adalah yang benar-benar dikirim ke model (setelah kamus). Kata ber-<mark>é</mark> = e-taling. Durasi hanya perkiraan kasar.</p>
       <table><thead><tr><th>#</th><th>Teks ke TTS</th><th>Tipe</th><th>Ekspresi</th><th>Jeda</th></tr></thead><tbody>${rows}</tbody></table>`;
     box.classList.remove("hidden");
-  } catch (e) { toast(e.message, true); }
+
+    const btnTbl = $("#btnApproveTable", box);
+    if (btnTbl) {
+      btnTbl.onclick = async () => {
+        try {
+          const conv = await api("/api/table-convert", { text: $("#script").value });
+          $("#script").value = conv.converted_text;
+          updateCharCount(); saveDraft();
+          toast(`${conv.tables_count} tabel dikonversi sesuai persetujuan`);
+          doPreview();
+        } catch (e) { toast(e.message, true); }
+      };
+    }
+    $$("[data-unk-save]", box).forEach((btn) => {
+      btn.onclick = async () => {
+        const term = btn.dataset.unkSave;
+        const inp = $(`input[data-unk-term="${CSS.escape(term)}"]`, box);
+        const val = (inp?.value || "").trim();
+        if (!val) return toast(`Isi ejaan untuk '${term}' dulu`, true);
+        try {
+          await api("/api/lexicon/add", { kind: "word", key: term, value: val });
+          S.lex = null;
+          toast(`'${term}' → '${val}' disimpan ke Kamus`);
+          doPreview();
+        } catch (e) { toast(e.message, true); }
+      };
+    });
+    return r;
+  } catch (e) { toast(e.message, true); return null; }
 }
 
 async function savePreset() {
@@ -253,11 +316,21 @@ async function savePreset() {
 async function startRender(dry) {
   const p = params();
   if (!p.text.trim()) return toast("Naskah masih kosong", true);
-  if (!dry && !confirm("Nyalakan Colab T4 dan render sekarang?\n\nCCU terpakai. Colab otomatis dimatikan di akhir (berhasil maupun gagal).")) return;
+  if (!dry) {
+    const pv = await doPreview();
+    const audit = pv?.audit;
+    if (audit?.status === "red") {
+      const msg = (audit.blockers || []).map((b) => "• " + b.message).join("\n");
+      if (!confirm(`⚠️ PRA-AUDIT MERAH! Naskah masih punya masalah kritis:\n\n${msg}\n\nSangat disarankan perbaiki dulu (0 CCU). Tetap paksa nyalakan Colab T4?`)) return;
+    } else if (!confirm("Nyalakan Colab T4 dan render sekarang?\n\nCCU terpakai. Colab otomatis dimatikan di akhir (berhasil maupun gagal).")) {
+      return;
+    }
+  }
   try {
     await api("/api/render", { params: p, dry_run: dry });
     toast(dry ? "Uji kering dimulai" : "Render dimulai — Colab dinyalakan");
     $("#results").classList.add("hidden");
+    if (!dry) refreshColab(true);
     pollJob(true);
   } catch (e) { toast(e.message, true); }
 }
@@ -276,6 +349,12 @@ async function pollJob(immediate = false) {
   try { job = await api("/api/job"); } catch (_) { S.pollTimer = setTimeout(pollJob, 4000); return; }
   renderJob(job);
   const active = ACTIVE.includes(job.status);
+  if (active && !job.dry_run) {
+    const nowMs = Date.now();
+    if (!S.lastJobStatus || !ACTIVE.includes(S.lastJobStatus) || nowMs - S.lastColabPollAt >= 30000) {
+      refreshColab(true);
+    }
+  }
   if (S.lastJobStatus && ACTIVE.includes(S.lastJobStatus) && !active) {
     refreshColab();
     toast(job.status === "done" ? "Selesai! Hasil siap didengar." : `Job ${job.status}: ${job.error || ""}`, job.status !== "done");
@@ -361,16 +440,17 @@ function renderResults(job) {
 }
 
 // ------------------------------------------------------------------ colab status
-async function refreshColab() {
+async function refreshColab(silent = false) {
+  S.lastColabPollAt = Date.now();
   const pill = $("#colabPill");
-  pill.textContent = "Colab: cek…"; pill.className = "colab-pill";
+  if (!silent) { pill.textContent = "Colab: cek…"; pill.className = "colab-pill"; }
   try {
     const s = await api("/api/colab/status");
     const idle = s.no_sessions && s.rate_zero;
     pill.textContent = `Colab: ${idle ? "mati · 0.00/hr" : "AKTIF"} · ${s.balance ?? "?"} CCU`;
     pill.className = "colab-pill " + (idle ? "ok" : "busy");
     pill.title = `${s.sessions_text}\n${s.usage_text}\n(${s.checked_at})`;
-  } catch (e) { pill.textContent = "Colab: gagal cek"; pill.title = e.message; }
+  } catch (e) { if (!silent) { pill.textContent = "Colab: gagal cek"; pill.title = e.message; } }
 }
 async function emergencyStop() {
   if (!confirm("Jalankan colab stop --all sekarang? (Job berjalan akan dibatalkan)")) return;

@@ -126,3 +126,15 @@ table.lex tr.dirty input { border-color: #6b5a2a; }
 
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #222a35; border: 1px solid var(--line); padding: 9px 16px; border-radius: 8px; z-index: 20; max-width: 90vw; }
 .toast.bad { border-color: var(--bad); color: #ffcccc; }
+
+.audit-box { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; background: #11151b; }
+.audit-box.green { border-color: #2c6b4f; }
+.audit-box.yellow { border-color: #8a6a2a; }
+.audit-box.red { border-color: #6b2e2e; }
+.audit-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.audit-list { margin: 4px 0 6px 18px; padding: 0; font-size: 13px; }
+.audit-list.red li { color: #ffb3b3; }
+.audit-list.yellow li { color: #f2cf8b; }
+.unk-row { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; font-size: 13px; }
+.unk-row input { padding: 4px 7px; width: 170px; }
+.table-sug { background: #0b0e11; border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 12.5px; margin: 6px 0; white-space: pre-wrap; }

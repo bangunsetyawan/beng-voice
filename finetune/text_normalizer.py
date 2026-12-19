@@ -11,6 +11,499 @@ _STYLE_BLOCK_RE = re.compile(r"\[(tenang|narator|tegas|pelan)\](.*?)\[/\1\]", fl
 _JEDA_SPLIT_RE = re.compile(r"(\[jeda:\s*[0-9]+(?:\.[0-9]+)?\s*\])", flags=re.IGNORECASE)
 _JEDA_VAL_RE = re.compile(r"^\[jeda:\s*([0-9]+(?:\.[0-9]+)?)\s*\]$", flags=re.IGNORECASE)
 _ID_ONES = ("", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan")
+_ID_DIGITS = ("nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan")
+
+_UNIT_MAP: dict[str, str] = {
+    "ms": "milidetik",
+    "Hz": "hertz",
+    "kHz": "kilohertz",
+    "MHz": "megahertz",
+    "GHz": "gigahertz",
+    "Mbps": "megabit per detik",
+    "Gbps": "gigabit per detik",
+    "kbps": "kilobit per detik",
+    "KB": "kilobita",
+    "MB": "megabita",
+    "GB": "gigabita",
+    "TB": "terabita",
+    "dB": "desibel",
+    "dBFS": "desibel",
+    "dBTP": "desibel true peak",
+    "st": "semiton",
+    "LUFS": "LUFS",
+    "WPM": "kata per menit",
+    "CCU": "CCU",
+    "%": "persen",
+}
+
+_UNIT_PATTERN = "|".join(re.escape(u) for u in sorted(_UNIT_MAP.keys(), key=len, reverse=True))
+_PROTECT_TAG_RE = re.compile(r"\[jeda:\s*[0-9]+(?:\.[0-9]+)?\s*\]|\[/?(?:tenang|narator|tegas|pelan)\]", flags=re.IGNORECASE)
+_PLACEHOLDER_TAG_RE = re.compile(r"\[(tenang|narator|tegas|pelan)\]\s*teks\s*\[/\1\]", flags=re.IGNORECASE)
+_FORBIDDEN_SYMBOLS_RE = re.compile(r"[|/@#*_=<>{}\\~^]")
+_ENGLISH_HINT_RE = re.compile(r"(?:sh|th|ph|wh|ck|qu|oo|ee|ght|tion$|sion$)", flags=re.IGNORECASE)
+_KNOWN_ID_EXCEPTIONS = {
+    "khusus", "khawatir", "syarat", "masyarakat", "sinyal", "akhir", "akhirnya",
+    "tahap", "tahu", "tahun", "lihat", "sehat", "paham", "memahami", "perlahan",
+    "keahlian", "perhatian", "kehabisan", "bertahan", "berhasil", "kebutuhan",
+    "bahwa", "bahan", "bahas", "bahasa", "hanya", "harus", "hampir", "hasil",
+    "hemat", "hebat", "heran", "hewan", "hendak", "henti", "berhenti", "hening",
+    "hijau", "hilang", "hingga", "hitung", "hitungan", "hidup", "hubung", "hukum",
+    "huruf", "hutan", "pihak", "pilih", "pilihan", "pindah", "pikir", "dipikir",
+    "bahkan", "ubah", "berubah", "perubahan", "mudah", "sudah", "lebih", "boleh",
+    "oleh", "masih", "bersih", "kasih", "seluruh", "penuh", "butuh", "tumbuh",
+    "jatuh", "jauh", "utuh", "sentuh", "taruh", "suruh", "ketahui", "diketahui",
+    "terhadap", "berharap", "berhati", "hati", "sehari", "hari", "merah", "mewah",
+    "daerah", "arah", "marah", "parah", "sarah", "cerah", "lelah", "salah", "kalah",
+    "malah", "telah", "setelah", "belah", "sebelah", "olah", "sekolah", "masalah",
+    "jumlah", "langkah", "tengah", "setengah", "cegah", "megah", "sungguh", "tangguh",
+    "canggih", "tinggi", "hingga", "singgah", "unggul", "anggur", "anggaran",
+    "sebuah", "buah", "bawah", "sawah", "tengah", "rumah", "ramah", "lemah",
+    "terjemah", "amanah", "tanah", "panah", "pernah", "jenuh", "penuh", "luruh",
+    "tujuh", "puluh", "sepuluh", "duapuluh", "tigapuluh", "empatpuluh", "limapuluh",
+}
+
+
+def int_to_id(n: int) -> str:
+    """Convert non-negative integer (0 up to hundreds of billions) into Indonesian spoken words."""
+    if n < 0:
+        return f"minus {int_to_id(-n)}"
+    if n == 0:
+        return "nol"
+    if n < 10:
+        return _ID_ONES[n]
+    if n == 10:
+        return "sepuluh"
+    if n == 11:
+        return "sebelas"
+    if n < 20:
+        return f"{_ID_ONES[n - 10]} belas"
+    if n < 100:
+        tens, ones = divmod(n, 10)
+        return f"{_ID_ONES[tens]} puluh {_ID_ONES[ones]}".strip()
+    if n < 200:
+        rem = n - 100
+        return "seratus" if rem == 0 else f"seratus {int_to_id(rem)}"
+    if n < 1000:
+        h, rem = divmod(n, 100)
+        return f"{_ID_ONES[h]} ratus" if rem == 0 else f"{_ID_ONES[h]} ratus {int_to_id(rem)}"
+    if n < 2000:
+        rem = n - 1000
+        return "seribu" if rem == 0 else f"seribu {int_to_id(rem)}"
+    if n < 1_000_000:
+        th, rem = divmod(n, 1000)
+        return f"{int_to_id(th)} ribu" if rem == 0 else f"{int_to_id(th)} ribu {int_to_id(rem)}"
+    if n < 1_000_000_000:
+        mil, rem = divmod(n, 1_000_000)
+        return f"{int_to_id(mil)} juta" if rem == 0 else f"{int_to_id(mil)} juta {int_to_id(rem)}"
+    if n < 1_000_000_000_000:
+        bil, rem = divmod(n, 1_000_000_000)
+        return f"{int_to_id(bil)} miliar" if rem == 0 else f"{int_to_id(bil)} miliar {int_to_id(rem)}"
+    tril, rem = divmod(n, 1_000_000_000_000)
+    return f"{int_to_id(tril)} triliun" if rem == 0 else f"{int_to_id(tril)} triliun {int_to_id(rem)}"
+
+
+def decimal_to_id(int_part: str, frac_part: str) -> str:
+    """Convert Indonesian decimal number (e.g. '32', '5' -> 'tiga puluh dua koma lima', '0', '05' -> 'nol koma nol lima')."""
+    int_clean = int_part.replace(".", "")
+    left = int_to_id(int(int_clean))
+    right = " ".join(_ID_DIGITS[int(ch)] for ch in frac_part if ch.isdigit())
+    return f"{left} koma {right}".strip()
+
+
+def _port_to_id(port_str: str) -> str:
+    """Default port convention: 4-digit ports read digit-by-digit (e.g. 8090 -> delapan nol sembilan nol)."""
+    if len(port_str) == 4:
+        return " ".join(_ID_DIGITS[int(ch)] for ch in port_str)
+    return int_to_id(int(port_str))
+
+
+def _num_token_to_id(tok: str, allow_year: bool = False) -> str:
+    """Convert a single numeric token (decimal comma, dotted thousands, year, or cardinal)."""
+    if "," in tok:
+        ip, fp = tok.split(",", 1)
+        return decimal_to_id(ip, fp)
+    if "." in tok and re.fullmatch(r"\d{1,3}(?:\.\d{3})+", tok):
+        return int_to_id(int(tok.replace(".", "")))
+    val = int(tok)
+    if allow_year and 2000 <= val <= 2099:
+        return _expand_year_id(val)
+    return int_to_id(val)
+
+
+def normalize_numbers_and_units(text: str) -> str:
+    """Deterministic Indonesian number/IP/version/currency/range/unit normalizer with strict precedence."""
+    out = text
+
+    # 1. IPv4 + optional CIDR / Port
+    def _repl_ip(m: re.Match) -> str:
+        raw_octets = [m.group(i) for i in range(1, 5)]
+        # Reject leading-zero groups like "000" so 1.000.000.000 is parsed as 1 billion, not IPv4
+        if any(len(g) > 1 and g.startswith("0") for g in raw_octets):
+            return m.group(0)
+        octets = [int(g) for g in raw_octets]
+        if any(o > 255 for o in octets):
+            return m.group(0)
+        spoken = " titik ".join(int_to_id(o) for o in octets)
+        cidr = m.group(5)
+        port = m.group(6)
+        if cidr is not None:
+            spoken += f" garis miring {int_to_id(int(cidr))}"
+        elif port is not None:
+            spoken += f" port {_port_to_id(port)}"
+        return spoken
+
+    out = re.sub(
+        r"\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:/(\d{1,2})|:(\d{1,5}))?\b",
+        _repl_ip,
+        out,
+    )
+
+    # 2a. 24/7 schedule
+    out = re.sub(r"\b24/7\b", "dua puluh empat per tujuh", out)
+
+    # 2b. Clock time in explicit time context (pukul/jam HH:MM or HH:MM WIB/WITA/WIT)
+    def _repl_time_prefix(m: re.Match) -> str:
+        prefix, hh, mm = m.group(1), int(m.group(2)), int(m.group(3))
+        if hh > 23 or mm > 59:
+            return m.group(0)
+        if mm == 0:
+            return f"{prefix} {int_to_id(hh)}"
+        return f"{prefix} {int_to_id(hh)} lewat {int_to_id(mm)}"
+
+    out = re.sub(r"\b(pukul|jam)\s+(\d{1,2})[:.](\d{2})\b", _repl_time_prefix, out, flags=re.IGNORECASE)
+
+    def _repl_time_tz(m: re.Match) -> str:
+        hh, mm, tz = int(m.group(1)), int(m.group(2)), m.group(3)
+        if hh > 23 or mm > 59:
+            return m.group(0)
+        base = int_to_id(hh) if mm == 0 else f"{int_to_id(hh)} lewat {int_to_id(mm)}"
+        return f"{base} {tz}"
+
+    out = re.sub(r"\b(\d{1,2})[:.](\d{2})\s*(WIB|WITA|WIT)\b", _repl_time_tz, out)
+
+    # 2c. Standalone port (:8090 or port 8090)
+    out = re.sub(r"(?<!\w):(\d{2,5})\b", lambda m: f"port {_port_to_id(m.group(1))}", out)
+    out = re.sub(r"\bport\s+(\d{2,5})\b", lambda m: f"port {_port_to_id(m.group(1))}", out, flags=re.IGNORECASE)
+
+    # 2d. Small ratios (e.g. 1:2 -> satu banding dua)
+    out = re.sub(r"\b(\d{1,3}):(\d{1,3})\b", lambda m: f"{int_to_id(int(m.group(1)))} banding {int_to_id(int(m.group(2)))}", out)
+
+    # 3. Software versions (v3.1, v3.1.0, versi 2.2)
+    def _repl_ver(m: re.Match) -> str:
+        parts = m.group(1).split(".")
+        return "versi " + " titik ".join(int_to_id(int(p)) for p in parts)
+
+    out = re.sub(r"\bv(\d+(?:\.\d+)+)\b", _repl_ver, out, flags=re.IGNORECASE)
+    out = re.sub(r"\bversi\s+(\d+(?:\.\d+)+)\b", _repl_ver, out, flags=re.IGNORECASE)
+
+    # 4. Rupiah currency (Rp 150.000, Rp1.250.000, Rp 0)
+    def _repl_rp(m: re.Match) -> str:
+        whole = m.group(1)
+        frac = m.group(2)
+        spoken = decimal_to_id(whole, frac) if frac is not None else _num_token_to_id(whole)
+        return f"{spoken} rupiah"
+
+    out = re.sub(r"\bRp\.?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?\b", _repl_rp, out)
+
+    # 5. Number ranges (80–220 Hz, 2027–2030, 5-9 kHz)
+    def _repl_range(m: re.Match) -> str:
+        a, b, unit = m.group(1), m.group(2), m.group(3)
+        is_year_pair = (
+            a.isdigit() and b.isdigit() and 1900 <= int(a) <= 2099 and 1900 <= int(b) <= 2099 and not unit
+        )
+        sa = _num_token_to_id(a, allow_year=is_year_pair)
+        sb = _num_token_to_id(b, allow_year=is_year_pair)
+        if unit:
+            return f"{sa} sampai {sb} {_UNIT_MAP[unit]}"
+        return f"{sa} sampai {sb}"
+
+    out = re.sub(
+        rf"\b(\d+(?:,\d+)?)\s*[–—-]\s*(\d+(?:,\d+)?)(?:\s*({_UNIT_PATTERN})(?!\w))?",
+        _repl_range,
+        out,
+    )
+
+    # 6a. Rate per hour (0,00/hr or 0.00/hr -> nol koma nol nol per jam)
+    def _repl_per_hr(m: re.Match) -> str:
+        num = m.group(1).replace(".", ",")
+        return f"{_num_token_to_id(num)} per jam"
+
+    out = re.sub(r"\b(\d+(?:[.,]\d+)?)\s*/hr\b", _repl_per_hr, out, flags=re.IGNORECASE)
+
+    # 6b. Signed numbers (+4,1 dB, -14 LUFS, +0,15 st)
+    def _repl_signed(m: re.Match) -> str:
+        lead, sign, num, unit = m.group(1), m.group(2), m.group(3), m.group(4)
+        word = "minus" if sign == "-" else "plus"
+        spoken = _num_token_to_id(num)
+        tail = f" {_UNIT_MAP[unit]}" if unit else ""
+        return f"{lead}{word} {spoken}{tail}"
+
+    out = re.sub(
+        rf"(^|[\s(\[])([+-])(\d+(?:,\d+)?)(?:\s*({_UNIT_PATTERN})(?!\w))?",
+        _repl_signed,
+        out,
+    )
+
+    # 6c. Percentages (99,9%, 0%, 100%)
+    out = re.sub(
+        r"\b(\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?)\s*%",
+        lambda m: f"{_num_token_to_id(m.group(1))} persen",
+        out,
+    )
+
+    # 6d. Explicit numbers + units (32,5 ms, 100 Mbps, 1,66 GHz, 8 GB, 2856 KB, 128 kbps)
+    out = re.sub(
+        rf"\b(\d{{1,3}}(?:\.\d{{3}})+|\d+(?:,\d+)?)\s*({_UNIT_PATTERN})(?!\w)",
+        lambda m: f"{_num_token_to_id(m.group(1))} {_UNIT_MAP[m.group(2)]}",
+        out,
+    )
+
+    # 7. Indonesian decimal commas (32,5 -> tiga puluh dua koma lima) BEFORE clause split
+    out = re.sub(
+        r"\b(\d{1,3}(?:\.\d{3})+|\d+),(\d+)\b",
+        lambda m: decimal_to_id(m.group(1), m.group(2)),
+        out,
+    )
+
+    # 8. Indonesian dotted thousands (1.500, 100.000, 1.250.000)
+    out = re.sub(
+        r"\b(\d{1,3}(?:\.\d{3})+)\b",
+        lambda m: int_to_id(int(m.group(1).replace(".", ""))),
+        out,
+    )
+
+    # 9. Standalone 4-digit years 1900-2099
+    def _repl_year(m: re.Match) -> str:
+        y = int(m.group(1))
+        if 2000 <= y <= 2099:
+            return _expand_year_id(y)
+        return int_to_id(y)
+
+    out = re.sub(r"(?<!\w)(19\d{2}|20\d{2})(?!\w)", _repl_year, out)
+
+    # 10. Remaining cardinal integers
+    out = re.sub(r"\b(\d+)\b", lambda m: int_to_id(int(m.group(1))), out)
+
+    return out
+
+
+def detect_tables(text: str) -> list[dict[str, Any]]:
+    """Detect raw Markdown pipe tables or tab-separated tables in script text."""
+    lines = text.splitlines()
+    tables: list[dict[str, Any]] = []
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        is_md = "|" in ln and len([c for c in ln.strip().strip("|").split("|") if c.strip()]) >= 2
+        is_tsv = "\t" in ln and len([c for c in ln.split("\t") if c.strip()]) >= 2
+        if is_md or is_tsv:
+            kind = "markdown" if is_md else "tsv"
+            start = i
+            buf = [ln]
+            i += 1
+            while i < len(lines):
+                nxt = lines[i]
+                if kind == "markdown" and "|" in nxt and nxt.strip():
+                    buf.append(nxt)
+                    i += 1
+                elif kind == "tsv" and "\t" in nxt and nxt.strip():
+                    buf.append(nxt)
+                    i += 1
+                else:
+                    break
+            if len(buf) >= 2:
+                raw_block = "\n".join(buf)
+                tables.append({
+                    "kind": kind,
+                    "start_line": start + 1,
+                    "end_line": start + len(buf),
+                    "raw": raw_block,
+                    "suggested_narration": convert_table_to_narration(raw_block),
+                })
+        else:
+            i += 1
+    return tables
+
+
+def convert_table_to_narration(table_text: str) -> str:
+    """Convert a Markdown or tab-separated table into objective per-row template sentences for user approval."""
+    raw_lines = [ln.strip() for ln in table_text.splitlines() if ln.strip()]
+    if not raw_lines:
+        return ""
+    is_md = any("|" in ln for ln in raw_lines)
+    rows: list[list[str]] = []
+    for ln in raw_lines:
+        if is_md:
+            # Skip Markdown separator lines like | :--- | ---: |
+            if re.fullmatch(r"\|?[\s:|-]+\|?", ln):
+                continue
+            cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        else:
+            cells = [c.strip() for c in ln.split("\t")]
+        if any(cells):
+            rows.append(cells)
+    if len(rows) < 2:
+        return table_text
+
+    headers = rows[0]
+    sentences: list[str] = []
+    for r_idx, row in enumerate(rows[1:], 1):
+        padded = row + [""] * max(0, len(headers) - len(row))
+        lead = padded[0] or f"Baris {r_idx}"
+        details: list[str] = []
+        for h, val in zip(headers[1:], padded[1:]):
+            if val:
+                details.append(f"{h} {val}" if h else val)
+        if details:
+            sentences.append(f"{lead}: {', '.join(details)}.")
+        else:
+            sentences.append(f"{lead}.")
+    return " ".join(sentences)
+
+
+def audit_script(
+    text: str,
+    lexicon_path: Path | str | None = None,
+    preset: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run 0-CCU pre-render script audit (red blockers, yellow warnings, green ready)."""
+    lex = load_lexicon(lexicon_path)
+    rules = lex.get("punctuation_rules", {})
+    split_max_words = int(rules.get("split_max_words", 20))
+    etaling_words = set((load_etaling_lexicon().get("exact_words") or {}).keys())
+    known_words_lower = {k.lower() for k in (lex.get("word_replacements") or {}).keys()}
+    known_phrases_lower = " ".join((lex.get("phrase_replacements") or {}).keys()).lower()
+
+    blockers: list[dict[str, Any]] = []
+    warnings: list[dict[str, Any]] = []
+    unknown_terms: list[str] = []
+    ambiguous_found: list[dict[str, str]] = []
+
+    if not (text or "").strip():
+        blockers.append({"code": "empty_script", "message": "Naskah masih kosong."})
+
+    # 1. Detect raw tables (must be approved/converted before render)
+    tables = detect_tables(text)
+    for tb in tables:
+        blockers.append({
+            "code": "raw_table",
+            "message": f"Tabel {tb['kind']} mentah terdeteksi (baris {tb['start_line']}-{tb['end_line']}). Konversi dengan persetujuan sebelum render.",
+        })
+
+    # 2. Detect placeholder remnants like [narator]teks[/narator]
+    for m in _PLACEHOLDER_TAG_RE.finditer(text):
+        blockers.append({
+            "code": "placeholder_tag",
+            "message": f"Sisa placeholder ditemukan: {m.group(0)}",
+        })
+
+    # 3. Check unbalanced style tags or malformed [jeda:...]
+    for tag in ("tenang", "narator", "tegas", "pelan"):
+        opens = len(re.findall(rf"\[{tag}\]", text, flags=re.IGNORECASE))
+        closes = len(re.findall(rf"\[/{tag}\]", text, flags=re.IGNORECASE))
+        if opens != closes:
+            blockers.append({
+                "code": "unbalanced_style_tag",
+                "message": f"Tag [{tag}] tidak seimbang (buka={opens}, tutup={closes}).",
+            })
+    for m in re.finditer(r"\[jeda:[^\]]*\]", text, flags=re.IGNORECASE):
+        if not _JEDA_VAL_RE.match(m.group(0).strip()):
+            blockers.append({
+                "code": "malformed_jeda",
+                "message": f"Format tag jeda tidak valid: {m.group(0)}",
+            })
+
+    # 4. Split & inspect normalized chunks
+    chunks = split_script_chunks(text, lexicon_path, preset=preset) if (text or "").strip() else []
+    total_words = sum(c["word_count"] for c in chunks)
+    total_pause = sum(float(c.get("recommended_pause", 0.0)) for c in chunks)
+
+    for idx, ch in enumerate(chunks, 1):
+        tts = ch["tts_text"]
+        if re.search(r"\d", tts):
+            blockers.append({
+                "code": "residual_digit",
+                "chunk": idx,
+                "message": f"Chunk #{idx} masih mengandung digit mentah: {tts[:80]}",
+            })
+        sym_m = _FORBIDDEN_SYMBOLS_RE.search(tts)
+        if sym_m:
+            blockers.append({
+                "code": "residual_symbol",
+                "chunk": idx,
+                "message": f"Chunk #{idx} mengandung simbol tak terucap '{sym_m.group(0)}': {tts[:80]}",
+            })
+        if ch["word_count"] <= 2:
+            warnings.append({
+                "code": "short_chunk",
+                "chunk": idx,
+                "message": f"Chunk #{idx} terlalu pendek ({ch['word_count']} kata): '{tts}'",
+            })
+        elif ch["word_count"] > split_max_words:
+            warnings.append({
+                "code": "long_chunk",
+                "chunk": idx,
+                "message": f"Chunk #{idx} melebihi batas {split_max_words} kata ({ch['word_count']} kata).",
+            })
+
+    # 5. Detect unknown acronyms / foreign technical terms not in lexicon
+    stripped_tags = _PROTECT_TAG_RE.sub(" ", text)
+    known_units = set(_UNIT_MAP.keys()) | {u.lower() for u in _UNIT_MAP.keys()}
+    seen_unk: set[str] = set()
+    for tok in re.findall(r"[A-Za-z][A-Za-z0-9-]*", stripped_tags):
+        low = tok.lower()
+        if tok in known_units or low in known_units or low in known_words_lower or low in etaling_words or low in _KNOWN_ID_EXCEPTIONS:
+            continue
+        if re.search(rf"\b{re.escape(low)}\b", known_phrases_lower):
+            continue
+        is_acronym = bool(re.fullmatch(r"[A-Z]{2,}[0-9]*", tok)) and tok not in ("WIB", "WITA", "WIT", "RP")
+        is_camel = bool(re.search(r"[a-z][A-Z]", tok))
+        is_foreign = bool(_ENGLISH_HINT_RE.search(tok)) and len(tok) >= 4
+        if (is_acronym or is_camel or is_foreign) and low not in seen_unk:
+            seen_unk.add(low)
+            unknown_terms.append(tok)
+
+    if unknown_terms:
+        warnings.append({
+            "code": "unknown_terms",
+            "message": f"{len(unknown_terms)} istilah/singkatan belum tercatat di kamus: {', '.join(unknown_terms[:10])}",
+        })
+
+    # 6. Informational ambiguous conventions (for Beng's ear decision)
+    for conv in (lex.get("ambiguous_conventions") or []):
+        pat = conv.get("pattern")
+        if pat and re.search(pat, stripped_tags):
+            ambiguous_found.append({
+                "id": conv.get("id", ""),
+                "label": conv.get("label", ""),
+                "default_behavior": conv.get("default_behavior", ""),
+                "alternative": conv.get("alternative", ""),
+            })
+
+    speed = float((preset or {}).get("speed", 0.98))
+    est_wpm = 99.0 * speed
+    est_dur_sec = round((total_words / est_wpm) * 60.0, 1) if est_wpm > 0 else 0.0
+    # T4 rate ~1.2 CCU/hr; render time ~2.5x audio duration + ~4.5 min startup overhead
+    est_render_min = (est_dur_sec * 2.5) / 60.0
+    est_ccu_render = round((est_render_min / 60.0) * 1.2, 3)
+    est_ccu_with_startup = round(((est_render_min + 4.5) / 60.0) * 1.2, 3)
+
+    status = "red" if blockers else ("yellow" if warnings else "green")
+    return {
+        "status": status,
+        "blockers": blockers,
+        "warnings": warnings,
+        "unknown_terms": unknown_terms,
+        "table_detected": len(tables) > 0,
+        "table_suggestions": tables,
+        "ambiguous_conventions": ambiguous_found,
+        "total_chunks": len(chunks),
+        "total_words": total_words,
+        "total_pause_sec": round(total_pause, 2),
+        "estimated_duration_sec": est_dur_sec,
+        "estimated_ccu_render": est_ccu_render,
+        "estimated_ccu_with_startup": est_ccu_with_startup,
+    }
 
 STYLE_DELTAS: dict[str, dict[str, float]] = {
     "narator": {},
@@ -237,7 +730,7 @@ def normalize_for_tts(
     override_word_map: dict[str, str] | None = None,
     apply_etaling: bool = True,
 ) -> str:
-    """Normalize Indonesian abbreviations, loanwords, reduplications, and phrasing for Chatterbox T3.
+    """Normalize Indonesian numbers, units, abbreviations, loanwords, reduplications, and phrasing for Chatterbox T3.
 
     When `for_training=True`, avoids injecting artificial commas from inference phrase rules and
     skips capitalized English acronym phonetic respellings so transcript timing matches audio.
@@ -245,18 +738,31 @@ def normalize_for_tts(
     lex = load_lexicon(lexicon_path)
     out = re.sub(r"\s+", " ", text).strip()
 
-    # Percent signs: 100% -> 100 persen
-    out = re.sub(r"(\d+(?:[.,]\d+)?)\s*%", r"\1 persen", out)
+    # Protect [jeda:X] and style tags from number/punctuation rewriting
+    protected_tags: list[str] = []
+
+    def _stash_tag(m: re.Match) -> str:
+        idx = len(protected_tags)
+        protected_tags.append(m.group(0))
+        return f" __BVTAG{idx}__ "
+
+    out = _PROTECT_TAG_RE.sub(_stash_tag, out)
 
     if not for_training:
-        # Apply multi-word phrase replacements (longest first, case-insensitive)
+        # 1. Multi-word phrase replacements FIRST (preserves hyphenated English phrases like round-trip time)
         phrases = lex.get("phrase_replacements", {})
         for src in sorted(phrases.keys(), key=len, reverse=True):
             dst = phrases[src]
             pattern = re.compile(rf"(?<!\w){re.escape(src)}(?!\w)", flags=re.IGNORECASE)
             out = pattern.sub(lambda m, r=dst: _match_case(m.group(0), r), out)
 
-    # Apply single-word replacements (lexicon + optional runtime overrides)
+        # 2. Deterministic number, IP, version, currency, range, decimal & unit normalization
+        out = normalize_numbers_and_units(out)
+    else:
+        # Training mode: only expand simple percent signs
+        out = re.sub(r"(\d+(?:[.,]\d+)?)\s*%", r"\1 persen", out)
+
+    # 3. Single-word replacements (lexicon + optional runtime overrides)
     words = dict(lex.get("word_replacements", {}))
     if override_word_map:
         words.update(override_word_map)
@@ -272,18 +778,19 @@ def normalize_for_tts(
         else:
             out = pattern.sub(lambda m, r=dst: _match_case(m.group(0), r), out)
 
-    # Generic fallback for 4-digit years 2000-2099 (after explicit lexicon/override map)
-    if not for_training:
-        out = re.sub(r"(?<!\w)(20\d{2})(?!\w)", lambda m: _expand_year_id(int(m.group(1))), out)
-
-    # Expand hyphenated Indonesian reduplications repeatedly (e.g. berbelit-belit -> berbelit belit)
+    # 4. Expand hyphenated Indonesian reduplications repeatedly (e.g. berbelit-belit -> berbelit belit)
     prev = None
     while prev != out:
         prev = out
-        out = re.sub(r"\b([A-Za-z]{2,})-([A-Za-z]{2,})\b", r"\1 \2", out)
+        out = re.sub(r"\b([A-Za-zÀ-ÿ]{2,})-([A-Za-zÀ-ÿ]{2,})\b", r"\1 \2", out)
 
-    # Em-dash / en-dash to comma pause
+    # 5. Em-dash / en-dash to comma pause
     out = re.sub(r"\s*[—–]\s*", ", ", out)
+
+    # Restore protected tags
+    for idx, tag_txt in enumerate(protected_tags):
+        out = out.replace(f"__BVTAG{idx}__", tag_txt)
+
     out = re.sub(r"\s+", " ", out).strip()
     if apply_etaling:
         etaling_cand = Path(lexicon_path).parent / "etaling_lexicon.json" if lexicon_path else DEFAULT_ETALING

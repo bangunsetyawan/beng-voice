@@ -248,6 +248,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True})
             if path == "/api/lexicon":
                 return self._json(runner.save_lexicon(body.get("kind", ""), body.get("entries")))
+            if path == "/api/lexicon/add":
+                return self._json(runner.add_lexicon_entry(body.get("kind", "word"), body.get("key", ""), body.get("value", "")))
+            if path == "/api/table-convert":
+                return self._json(runner.preview_table_conversion(body.get("text", "")))
             if path == "/api/presets/save":
                 return self._json(runner.save_preset(body.get("name", ""), body.get("label", ""), body.get("params") or {}))
             if path == "/api/colab/stop":
