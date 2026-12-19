@@ -1,0 +1,33 @@
+{
+  "model_name": "beng_t3_v4",
+  "version": "4.0.0",
+  "parent_model": "beng_t3_v3_1.safetensors",
+  "training_mode": "lora_r24_frozen_text_emb_etaling",
+  "model_path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v4.safetensors",
+  "model_bytes": 1064843376,
+  "winner_role": "cand_mid_ep",
+  "winner_epoch": 2.0,
+  "l2_ea_vs_e": 0.774972,
+  "benchmark_30x3_v4": {
+    "n_clips": 90,
+    "mean_word_sim": 0.9384,
+    "mean_char_sim": 0.9842,
+    "mean_spk_cos": 0.9252,
+    "mean_pitch_st": 7.02,
+    "mean_p50_hz": 122.17,
+    "question_f0_end_slope_st": 0.76
+  },
+  "benchmark_30x3_v31": {
+    "n_clips": 90,
+    "mean_word_sim": 0.9237,
+    "mean_char_sim": 0.9782,
+    "mean_spk_cos": 0.9252,
+    "mean_pitch_st": 7.13,
+    "mean_p50_hz": 122.27,
+    "question_f0_end_slope_st": 0.112
+  },
+  "word_sim_delta_vs_v31": 0.0147,
+  "needs_ear_review": false,
+  "recommended_preset": "narator_hidup_v4",
+  "created_utc": "2026-12-19T15:58:39.202484+00:00"
+}

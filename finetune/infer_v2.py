@@ -663,7 +663,7 @@ def synthesize_script(
                     best_params_used = (try_temp, try_cfg, round(speed, 4))
                     dsp_method = cand_dsp
 
-                if ev["is_clean"] and ev["word_similarity"] >= 0.999 and (ev["char_similarity"] >= 0.96 or ref_word_count <= 3):
+                if ev["is_clean"] and ev["word_similarity"] >= NEEDS_REVIEW_WORD_THRESHOLD and (ev["char_similarity"] >= 0.95 or ref_word_count <= 3):
                     break
 
             # Run pyin only once on the selected winning chunk candidate

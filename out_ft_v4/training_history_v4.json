@@ -1,0 +1,156 @@
+{
+  "version": "v4",
+  "parent_model": "/content/drive/MyDrive/beng-voice/models/beng_t3_v3_1.safetensors",
+  "lora_r": 24,
+  "lora_alpha": 48.0,
+  "lora_dropout": 0.05,
+  "lora_wrapped_layers": 211,
+  "trainable_params": 17178672,
+  "loss_text_weight": 0.15,
+  "cfg_drop_prob": 0.1,
+  "gpu": "Tesla T4",
+  "vram_gb": 14.56,
+  "precision": "bf16",
+  "batch_size": 2,
+  "grad_accum": 4,
+  "base_lr": 0.00015,
+  "min_lr": 1.5e-05,
+  "train_clips": 312,
+  "val_all_clips": 57,
+  "val_v4_clips": 21,
+  "base_l2_ea_e": 0.774972,
+  "baseline_val": {
+    "epoch": 0.0,
+    "val_all_speech": 3.91595,
+    "val_all_text": 1.5908,
+    "val_v4_speech": 4.05884,
+    "val_v4_text": 2.5662
+  },
+  "eval_points": [
+    {
+      "epoch": 0.5,
+      "train_loss_speech": 3.72507,
+      "train_loss_text": 1.64339,
+      "val_all_speech": 3.87932,
+      "val_all_text": 1.42542,
+      "val_v4_speech": 3.96935,
+      "val_v4_text": 2.19109,
+      "lr": 0.00012931034482758618,
+      "sec_since_ep_start": 145.8,
+      "marks": [
+        "BEST_ALL",
+        "BEST_V4"
+      ]
+    },
+    {
+      "epoch": 1.0,
+      "train_loss_speech": 3.69496,
+      "train_loss_text": 1.38612,
+      "val_all_speech": 3.85711,
+      "val_all_text": 1.30405,
+      "val_v4_speech": 3.93946,
+      "val_v4_text": 1.94495,
+      "lr": 0.00014811154670042772,
+      "sec_since_ep_start": 294.6,
+      "marks": [
+        "BEST_ALL",
+        "BEST_V4"
+      ]
+    },
+    {
+      "epoch": 1.5,
+      "train_loss_speech": 3.58076,
+      "train_loss_text": 0.9905,
+      "val_all_speech": 3.84848,
+      "val_all_text": 1.32883,
+      "val_v4_speech": 3.90944,
+      "val_v4_text": 2.04739,
+      "lr": 0.00014102328535544584,
+      "sec_since_ep_start": 127.8,
+      "marks": [
+        "BEST_ALL",
+        "BEST_V4"
+      ]
+    },
+    {
+      "epoch": 2.0,
+      "train_loss_speech": 3.46967,
+      "train_loss_text": 0.779,
+      "val_all_speech": 3.85599,
+      "val_all_text": 1.32576,
+      "val_v4_speech": 3.93118,
+      "val_v4_text": 2.02817,
+      "lr": 0.00012864856388507284,
+      "sec_since_ep_start": 261.0,
+      "marks": [
+        "BEST_MID"
+      ]
+    },
+    {
+      "epoch": 2.5,
+      "train_loss_speech": 3.31706,
+      "train_loss_text": 0.48286,
+      "val_all_speech": 3.88545,
+      "val_all_text": 1.39864,
+      "val_v4_speech": 3.96091,
+      "val_v4_text": 2.14048,
+      "lr": 0.00011296597476358587,
+      "sec_since_ep_start": 117.3,
+      "marks": []
+    },
+    {
+      "epoch": 3.0,
+      "train_loss_speech": 3.24421,
+      "train_loss_text": 0.43401,
+      "val_all_speech": 3.90895,
+      "val_all_text": 1.42611,
+      "val_v4_speech": 3.98694,
+      "val_v4_text": 2.17617,
+      "lr": 9.404608709740934e-05,
+      "sec_since_ep_start": 236.2,
+      "marks": []
+    },
+    {
+      "epoch": 3.5,
+      "train_loss_speech": 3.04163,
+      "train_loss_text": 0.28182,
+      "val_all_speech": 3.9736,
+      "val_all_text": 1.47953,
+      "val_v4_speech": 4.06367,
+      "val_v4_text": 2.22262,
+      "lr": 7.491399906269948e-05,
+      "sec_since_ep_start": 121.1,
+      "marks": []
+    }
+  ],
+  "best_all_ep": 1.5,
+  "best_all_speech": 3.84848,
+  "best_v4_ep": 1.5,
+  "best_v4_speech": 3.90944,
+  "best_mid_ep": 2.0,
+  "unique_candidates": [
+    {
+      "role": "cand_best_v4_speech",
+      "path": "/content/ckpt_v4/cand_best_v4_speech.safetensors",
+      "epoch": 1.5,
+      "val_all_speech": 3.84848,
+      "val_all_text": 1.32883,
+      "val_v4_speech": 3.90944,
+      "val_v4_text": 2.04739,
+      "l2_ea_vs_e": 0.774972,
+      "bytes": 1064843384
+    },
+    {
+      "role": "cand_mid_ep",
+      "path": "/content/ckpt_v4/cand_mid_ep.safetensors",
+      "epoch": 2.0,
+      "val_all_speech": 3.85599,
+      "val_all_text": 1.32576,
+      "val_v4_speech": 3.93118,
+      "val_v4_text": 2.02817,
+      "l2_ea_vs_e": 0.774972,
+      "bytes": 1064843376
+    }
+  ],
+  "total_train_sec": 1041.81
+}

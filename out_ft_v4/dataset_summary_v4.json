@@ -1,0 +1,383 @@
+{
+  "version": "v4",
+  "total_raw_files": 20,
+  "total_raw_duration_sec": 3637.39,
+  "total_raw_duration_min": 60.62,
+  "kept_clips": 377,
+  "v4_new_kept_clips": 169,
+  "v4_new_kept_min": 23.87,
+  "rejected_clips": 21,
+  "retakes_dropped": 6,
+  "kept_duration_sec": 3161.98,
+  "kept_duration_min": 52.7,
+  "f0_calibration": {
+    "p10_st": 6.315,
+    "p90_st": 10.109
+  },
+  "style_breakdown": {
+    "datar": {
+      "clips": 31,
+      "duration_sec": 267.49,
+      "mean_emotion_val": 0.4745,
+      "mean_f0_range_st": 8.36
+    },
+    "tenang": {
+      "clips": 31,
+      "duration_sec": 234.59,
+      "mean_emotion_val": 0.403,
+      "mean_f0_range_st": 7.37
+    },
+    "natural": {
+      "clips": 247,
+      "duration_sec": 2079.34,
+      "mean_emotion_val": 0.5128,
+      "mean_f0_range_st": 8.2
+    },
+    "tanya": {
+      "clips": 27,
+      "duration_sec": 245.71,
+      "mean_emotion_val": 0.6191,
+      "mean_f0_range_st": 8.75
+    },
+    "tegas": {
+      "clips": 41,
+      "duration_sec": 334.84,
+      "mean_emotion_val": 0.5992,
+      "mean_f0_range_st": 7.95
+    }
+  },
+  "phonetic_coverage": {
+    "etaling_clips": 204,
+    "total_etaling_chars": 416,
+    "has_e_focus": 74,
+    "has_o_focus": 45,
+    "has_reduplication": 87,
+    "has_question": 30,
+    "has_exclamation": 11
+  },
+  "wpm_stats": {
+    "min": 61.4,
+    "median": 105.5,
+    "max": 161.3
+  },
+  "per_source": {
+    "bagian1.flac": {
+      "style_rule": "natural",
+      "is_v4_new": false,
+      "raw_sec": 208.99,
+      "kept": 19,
+      "rejected": 2,
+      "retakes_dropped": 1
+    },
+    "bagian2.flac": {
+      "style_rule": "tenang",
+      "is_v4_new": false,
+      "raw_sec": 160.08,
+      "kept": 18,
+      "rejected": 1,
+      "retakes_dropped": 0
+    },
+    "bagian3.flac": {
+      "style_rule": "tegas",
+      "is_v4_new": false,
+      "raw_sec": 145.55,
+      "kept": 15,
+      "rejected": 1,
+      "retakes_dropped": 0
+    },
+    "bagian4.flac": {
+      "style_rule": "natural",
+      "is_v4_new": false,
+      "raw_sec": 167.69,
+      "kept": 19,
+      "rejected": 1,
+      "retakes_dropped": 0
+    },
+    "bagian5.flac": {
+      "style_rule": "natural",
+      "is_v4_new": false,
+      "raw_sec": 168.03,
+      "kept": 18,
+      "rejected": 1,
+      "retakes_dropped": 0
+    },
+    "bagian6-8.flac": {
+      "style_rule": "auto_v2",
+      "is_v4_new": false,
+      "raw_sec": 710.75,
+      "kept": 71,
+      "rejected": 4,
+      "retakes_dropped": 4
+    },
+    "suarabeng-bonus.flac": {
+      "style_rule": "natural",
+      "is_v4_new": false,
+      "raw_sec": 174.19,
+      "kept": 17,
+      "rejected": 1,
+      "retakes_dropped": 0
+    },
+    "suarabeng-natual.flac": {
+      "style_rule": "natural",
+      "is_v4_new": false,
+      "raw_sec": 41.46,
+      "kept": 5,
+      "rejected": 0,
+      "retakes_dropped": 0
+    },
+    "suarabeng-tenang.flac": {
+      "style_rule": "tenang",
+      "is_v4_new": false,
+      "raw_sec": 39.86,
+      "kept": 5,
+      "rejected": 0,
+      "retakes_dropped": 0
+    },
+    "suarabeng-tegas.flac": {
+      "style_rule": "tegas",
+      "is_v4_new": false,
+      "raw_sec": 43.62,
+      "kept": 5,
+      "rejected": 0,
+      "retakes_dropped": 0
+    },
+    "suarabeng2.flac": {
+      "style_rule": "natural",
+      "is_v4_new": false,
+      "raw_sec": 81.42,
+      "kept": 9,
+      "rejected": 0,
+      "retakes_dropped": 0
+    },
+    "suarabeng.flac": {
+      "style_rule": "natural",
+      "is_v4_new": false,
+      "raw_sec": 70.05,
+      "kept": 7,
+      "rejected": 1,
+      "retakes_dropped": 0
+    },
+    "bagian9.flac": {
+      "style_rule": "natural",
+      "is_v4_new": true,
+      "raw_sec": 198.87,
+      "kept": 23,
+      "rejected": 1,
+      "retakes_dropped": 0
+    },
+    "bagian10.flac": {
+      "style_rule": "auto_tanya",
+      "is_v4_new": true,
+      "raw_sec": 228.6,
+      "kept": 20,
+      "rejected": 3,
+      "retakes_dropped": 0
+    },
+    "bagian11.flac": {
+      "style_rule": "tegas",
+      "is_v4_new": true,
+      "raw_sec": 183.58,
+      "kept": 21,
+      "rejected": 0,
+      "retakes_dropped": 0
+    },
+    "bagian12.flac": {
+      "style_rule": "datar",
+      "is_v4_new": true,
+      "raw_sec": 312.27,
+      "kept": 31,
+      "rejected": 1,
+      "retakes_dropped": 1
+    },
+    "bagian13a.flac": {
+      "style_rule": "natural",
+      "is_v4_new": true,
+      "raw_sec": 182.23,
+      "kept": 19,
+      "rejected": 0,
+      "retakes_dropped": 0
+    },
+    "bagian13b.flac": {
+      "style_rule": "natural",
+      "is_v4_new": true,
+      "raw_sec": 176.07,
+      "kept": 19,
+      "rejected": 1,
+      "retakes_dropped": 0
+    },
+    "bagian13c.flac": {
+      "style_rule": "natural",
+      "is_v4_new": true,
+      "raw_sec": 122.27,
+      "kept": 11,
+      "rejected": 2,
+      "retakes_dropped": 0
+    },
+    "bagian14.flac": {
+      "style_rule": "auto_v4",
+      "is_v4_new": true,
+      "raw_sec": 221.8,
+      "kept": 25,
+      "rejected": 1,
+      "retakes_dropped": 0
+    }
+  },
+  "retake_samples": [
+    {
+      "source": "bagian1.flac",
+      "start": 74.55,
+      "end": 78.83,
+      "gap_after": 2.39,
+      "dropped_text": "Kini, ruang kosong itu hampir tidak sepenuhnya hilang.",
+      "kept_next": "Kini, ruang kosong itu hampir sepenuhnya hilang."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "start": 102.8,
+      "end": 106.02,
+      "gap_after": 2.23,
+      "dropped_text": "alih-alih berpindah-pindah tanpa jeda.",
+      "kept_next": "Alih-alih berpindah tanpa jeda."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "start": 371.1,
+      "end": 378.94,
+      "gap_after": 2.66,
+      "dropped_text": "Orang-orang yang memahami pola ini tidak mengganggu momen sempurna atau tidak menunggu mompen.",
+      "kept_next": "Orang-orang yang memahami pola ini, mereka tidak menunggu momen sempurna untuk b"
+    },
+    {
+      "source": "bagian6-8.flac",
+      "start": 534.38,
+      "end": 537.76,
+      "gap_after": 2.03,
+      "dropped_text": "Faktanya, tidak sesederhana itu.",
+      "kept_next": "Faktanya, tidak sesederhana itu."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "start": 691.03,
+      "end": 692.93,
+      "gap_after": 1.72,
+      "dropped_text": "Pelankan langkah sejenak.",
+      "kept_next": "Pelankan langkah sejenak, tentukan satu hal yang paling berarti hari ini, dan ke"
+    },
+    {
+      "source": "bagian12.flac",
+      "start": 200.01,
+      "end": 202.77,
+      "gap_after": 1.86,
+      "dropped_text": "Sekarang kita latih perbedaan bunyinya huruf.",
+      "kept_next": "Maksud saya, sekarang kita latih perbedaan bunyi huruf vokal secara khusus."
+    }
+  ],
+  "rejected_samples": [
+    {
+      "source": "bagian1.flac",
+      "style": "natural",
+      "reason": "wpm_44.8",
+      "dur": 12.06,
+      "text": "Mengapa hal ini bisa terjadi? Karena setiap kali perhatian"
+    },
+    {
+      "source": "bagian1.flac",
+      "style": "natural",
+      "reason": "duration_0.24s",
+      "dur": 0.24,
+      "text": "Terima kasih telah menonton!"
+    },
+    {
+      "source": "bagian2.flac",
+      "style": "tenang",
+      "reason": "wpm_50.0",
+      "dur": 10.81,
+      "text": "namun pada titik inilah sebagian besar orang mulai ragu,"
+    },
+    {
+      "source": "bagian3.flac",
+      "style": "tegas",
+      "reason": "duration_0.42s",
+      "dur": 0.42,
+      "text": "Terima kasih telah menonton!"
+    },
+    {
+      "source": "bagian4.flac",
+      "style": "natural",
+      "reason": "duration_0.83s",
+      "dur": 0.83,
+      "text": "kesalahan."
+    },
+    {
+      "source": "bagian5.flac",
+      "style": "natural",
+      "reason": "wpm_59.6",
+      "dur": 8.05,
+      "text": "itu lebih efektif dibandingkan daripada mengandalkan tekad semata."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "style": "natural",
+      "reason": "duration_2.49s",
+      "dur": 2.49,
+      "text": "Sinyal gangguan ke kepala."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "style": "natural",
+      "reason": "wpm_39.7",
+      "dur": 7.56,
+      "text": "langkah yang terlalu bertele-tele."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "style": "natural",
+      "reason": "wpm_37.6",
+      "dur": 6.39,
+      "text": "tekanan psikologisnya turun drastis."
+    },
+    {
+      "source": "bagian6-8.flac",
+      "style": "natural",
+      "reason": "duration_2.38s",
+      "dur": 2.38,
+      "text": "Perlu segera dibenahi."
+    },
+    {
+      "source": "suarabeng-bonus.flac",
+      "style": "natural",
+      "reason": "duration_2.35s",
+      "dur": 2.35,
+      "text": "stabil dan konsisten"
+    },
+    {
+      "source": "suarabeng.flac",
+      "style": "natural",
+      "reason": "duration_2.88s",
+      "dur": 2.88,
+      "text": "Mari kita mulai dari bagian yang pertama."
+    },
+    {
+      "source": "bagian9.flac",
+      "style": "natural",
+      "reason": "wpm_51.8",
+      "dur": 8.11,
+      "text": "Hasilnya, kadang memang jalan di hari pertama,"
+    },
+    {
+      "source": "bagian10.flac",
+      "style": "natural",
+      "reason": "wpm_47.0",
+      "dur": 12.76,
+      "text": "kita mau ambil jalur yang sedikit lebih pelan tetapi stabil"
+    },
+    {
+      "source": "bagian10.flac",
+      "style": "natural",
+      "reason": "wpm_38.3",
+      "dur": 10.97,
+      "text": "Apakah targetnya terlalu tinggi atau perencanaannya sejak"
+    }
+  ],
+  "exclamation_restored_clips": 11
+}

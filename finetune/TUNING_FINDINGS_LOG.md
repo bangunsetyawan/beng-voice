@@ -172,3 +172,42 @@ Model tersimpan permanen di Drive: `/content/drive/MyDrive/beng-voice/models/ben
 | `beng_t3_v2.safetensors` | `1,064,845,896` | Utuh |
 | `beng_t3_v3.safetensors` | `1,064,848,224` | Utuh |
 | `beng_t3_v3_1.safetensors` | `1,064,847,864` | **Baru & Terverifikasi** |
+
+---
+
+## 8. Hasil Training & Evaluasi `beng_t3_v4` (LoRA `r=24` dari `v3.1`, Frozen `é`/`É`, 20 Rekaman)
+
+### A. Dataset `v4` (`20` Berkas, `60.62` Menit Raw → `377` Klip / `52.70` Menit Terverifikasi)
+- **Komposisi:** `12` rekaman lama (`v1–v3`) + `8` rekaman baru (`bagian9`–`bagian14`, termasuk `13a/13b/13c`, duplikat `agian10.wav` diabaikan; `5` klip referensi Blok A disimpan terpisah di `bank/` agar 0% bocor ke training).
+- **Kualitas & Pembersihan Otomatis:** `169` klip baru (`23.87` menit), `6` retake otomatis dibuang, `21` klip ditolak filter WPM/durasi, `416` token `é`/`É` (`204` klip, naik ~2.5× dari `v3`), `30` klip `?`, dan **`11` klip `!`** (dipulihkan deterministik dari naskah verbatim Blok 11 & 14 karena Whisper Bahasa Indonesia selalu menulis `.` alih-alih `!`).
+- **Prosodi Kontinu F0-Only (0% RMS):** kalibrasi rentang F0 `p10=6.315 st` .. `p90=10.109 st` dipetakan kontinu ke `emotion_val` (tanpa pengaruh volume).
+
+### B. Kurva Training LoRA `v4` (T4 `14.56 GB`, `bf16`, `211` Layer LoRA = `17.18M` / `3.13%` Param, `1041.81s`)
+- **Invarian Beku:** `text_emb` & `text_head` dibekukan penuh (`LR=0`, `max_abs_diff = 0.0`, **`L2(é=402, e=18) = 0.774972`** identik bit-for-bit dengan `v3.1`).
+- **Split Zero-Leakage:** `train=312` (`focus=230`), `val_all=57` (`36` klip dari berkas sumber penuh `bagian4` + `suarabeng-bonus`, `21` klip ekor kontigu `bagian9`–`14`, `8` klip buffer dibuang). `loss_opt = loss_speech + 0.15 * loss_text` + `10%` non-speaker CFG dropout.
+
+| Eval Point | `train_loss_speech` | `val_all_speech` | `val_v4_speech` | Catatan |
+| ---: | ---: | ---: | ---: | :--- |
+| `0.0` (`v3.1` base) | — | `3.91595` | `4.05884` | Baseline `v3.1` |
+| `0.5` | `3.72507` | `3.87932` | `3.96935` | `BEST_ALL \| BEST_V4` |
+| `1.0` | `3.69496` | `3.85711` | `3.93946` | `BEST_ALL \| BEST_V4` |
+| `1.5` | `3.58076` | **`3.84848`** | **`3.90944`** | `cand_best_v4_speech` (turnamen `0.8590`) |
+| **`2.0`** | `3.46967` | `3.85599` | `3.93118` | **`cand_mid_ep` — PEMENANG Turnamen (`0.8828`)** |
+| `2.5–3.5` | `3.317→3.042` | `3.885→3.974` | `3.961→4.064` | Early stopping otomatis (`4/4`) |
+
+### C. Benchmark Head-to-Head 30 Kalimat Baru × 3 Seed (`90` Klip per Model, `v3.1` vs `v4`)
+| Kategori (`15` klip/kat) | `v3.1` `word_sim` | `v4` `word_sim` | Delta | `v3.1` `spk_cos` | `v4` `spk_cos` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `mengalir_jeda` | `0.9272` | **`0.9453`** | `+0.0181` | `0.9480` | `0.9417` |
+| `tanya_huruf_h` (`?`) | `0.9565` | **`0.9616`** | `+0.0051` | `0.9193` | `0.9211` |
+| `seru_penekanan` (`!`) | `0.9241` | **`0.9331`** | `+0.0090` | `0.9054` | `0.9100` |
+| `datar_angka_ip` | `0.8857` | **`0.8994`** | `+0.0137` | `0.9073` | `0.9093` |
+| `kontras_etaling` (`é`/`e`) | `0.9526` | **`0.9720`** | `+0.0194` | `0.9423` | `0.9413` |
+| `tkj_tutorial` | `0.8963` | **`0.9191`** | `+0.0228` | `0.9289` | `0.9280` |
+| **Agregat (`90` klip)** | `0.9237` | **`0.9384`** | **`+0.0147`** | **`0.9252`** | **`0.9252`** |
+
+- **Char Similarity (90 klip):** `0.9782` → **`0.9842`** (`+0.0060`).
+- **Intonasi Tanya `?` (`question_f0_end_slope_st`):** `+0.11 st` → **`+0.76 st`** (kenaikan nada akhir jauh lebih jelas).
+- **Formant LPC `é` vs `e`:** `v4` menjaga pemisahan akustik `é` (`F1=515.2 / F2=1753.7 Hz`) vs `e` pepet (`F1=649.2 / F2=1507.9 Hz`), dengan akurasi probe `é` naik `0.8182` → **`0.9091`** (`e`-pepet tetap `1.000`). Pada audisi A/B, kata `sepélé` yang dulu terdengar `"sepelai"` di `v3.1` kini terbaca bersih **`"sepele"` (`1.000`)** di `v4`.
+- **Biaya Colab T4 & Status:** Saldo `604.44` → **`602.06 CCU`** (total sesi `2.38 CCU`, termasuk 2 percobaan mount awal; Colab terverifikasi `No active sessions` & `Usage rate: 0.00/hr`).
+- **Arsip 5 Model Utuh di Google Drive (`beng-voice/models/`):** `v1` (`1,064,842,928 B`), `v2` (`1,064,845,896 B`), `v3` (`1,064,848,224 B`), `v3_1` (`1,064,847,864 B`), dan **`beng_t3_v4.safetensors` (`1,064,843,376 B`)**.

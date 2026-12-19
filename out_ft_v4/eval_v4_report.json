@@ -1,0 +1,627 @@
+{
+  "version": "v4",
+  "winner": {
+    "role": "cand_mid_ep",
+    "path": "/content/ckpt_v4/cand_mid_ep.safetensors",
+    "epoch": 2.0,
+    "val_all_speech": 3.85599,
+    "val_all_text": 1.32576,
+    "val_v4_speech": 3.93118,
+    "val_v4_text": 2.02817,
+    "l2_ea_vs_e": 0.774972,
+    "bytes": 1064843376,
+    "is_candidate": true,
+    "n_clips": 12,
+    "mean_word_sim": 0.9424,
+    "mean_char_sim": 0.9811,
+    "mean_spk_cos": 0.9267,
+    "mean_pitch_st": 7.72,
+    "mean_p50_hz": 123.06,
+    "question_f0_end_slope_st": -0.565,
+    "exag_monotonicity": {
+      "low_035_st": 6.77,
+      "high_075_st": 6.37,
+      "low_035_rms_db": -20.97,
+      "high_075_rms_db": -19.69,
+      "monotonic_pitch_ok": false,
+      "rms_delta_db": 1.28
+    },
+    "tournament_score": 0.8828
+  },
+  "tournament": [
+    {
+      "role": "v3_1_baseline",
+      "path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v3_1.safetensors",
+      "epoch": 0.0,
+      "is_candidate": false,
+      "n_clips": 12,
+      "mean_word_sim": 0.9198,
+      "mean_char_sim": 0.9649,
+      "mean_spk_cos": 0.924,
+      "mean_pitch_st": 7.28,
+      "mean_p50_hz": 121.45,
+      "question_f0_end_slope_st": 0.025,
+      "by_category": {
+        "mengalir_jeda": {
+          "n": 2,
+          "mean_word_sim": 0.9667,
+          "mean_char_sim": 0.9951,
+          "mean_spk_cos": 0.942,
+          "mean_pitch_st": 7.14,
+          "mean_p50_hz": 122.53,
+          "mean_end_slope_st": -0.61
+        },
+        "tanya_huruf_h": {
+          "n": 2,
+          "mean_word_sim": 0.9231,
+          "mean_char_sim": 0.9899,
+          "mean_spk_cos": 0.9167,
+          "mean_pitch_st": 7.77,
+          "mean_p50_hz": 121.91,
+          "mean_end_slope_st": 0.02
+        },
+        "seru_penekanan": {
+          "n": 2,
+          "mean_word_sim": 0.9616,
+          "mean_char_sim": 0.9807,
+          "mean_spk_cos": 0.9173,
+          "mean_pitch_st": 7.19,
+          "mean_p50_hz": 120.32,
+          "mean_end_slope_st": 1.77
+        },
+        "datar_angka_ip": {
+          "n": 2,
+          "mean_word_sim": 0.8301,
+          "mean_char_sim": 0.8793,
+          "mean_spk_cos": 0.8956,
+          "mean_pitch_st": 6.37,
+          "mean_p50_hz": 119.32,
+          "mean_end_slope_st": -1.52
+        },
+        "kontras_etaling": {
+          "n": 2,
+          "mean_word_sim": 0.9667,
+          "mean_char_sim": 0.9924,
+          "mean_spk_cos": 0.9456,
+          "mean_pitch_st": 7.23,
+          "mean_p50_hz": 123.7,
+          "mean_end_slope_st": -0.24
+        },
+        "tkj_tutorial": {
+          "n": 2,
+          "mean_word_sim": 0.8705,
+          "mean_char_sim": 0.9521,
+          "mean_spk_cos": 0.9267,
+          "mean_pitch_st": 7.99,
+          "mean_p50_hz": 120.94,
+          "mean_end_slope_st": -1.89
+        }
+      },
+      "exag_monotonicity": {
+        "low_035_st": 6.54,
+        "high_075_st": 6.71,
+        "low_035_rms_db": -20.96,
+        "high_075_rms_db": -20.32,
+        "monotonic_pitch_ok": true,
+        "rms_delta_db": 0.64
+      },
+      "tournament_score": 0.8856
+    },
+    {
+      "role": "cand_best_v4_speech",
+      "path": "/content/ckpt_v4/cand_best_v4_speech.safetensors",
+      "epoch": 1.5,
+      "val_all_speech": 3.84848,
+      "val_all_text": 1.32883,
+      "val_v4_speech": 3.90944,
+      "val_v4_text": 2.04739,
+      "l2_ea_vs_e": 0.774972,
+      "bytes": 1064843384,
+      "is_candidate": true,
+      "n_clips": 12,
+      "mean_word_sim": 0.945,
+      "mean_char_sim": 0.9766,
+      "mean_spk_cos": 0.9227,
+      "mean_pitch_st": 7.02,
+      "mean_p50_hz": 123.85,
+      "question_f0_end_slope_st": -2.975,
+      "by_category": {
+        "mengalir_jeda": {
+          "n": 2,
+          "mean_word_sim": 0.9667,
+          "mean_char_sim": 0.9975,
+          "mean_spk_cos": 0.9332,
+          "mean_pitch_st": 6.39,
+          "mean_p50_hz": 126.37,
+          "mean_end_slope_st": -2.04
+        },
+        "tanya_huruf_h": {
+          "n": 2,
+          "mean_word_sim": 0.9616,
+          "mean_char_sim": 0.9973,
+          "mean_spk_cos": 0.9119,
+          "mean_pitch_st": 7.33,
+          "mean_p50_hz": 126.83,
+          "mean_end_slope_st": -2.97
+        },
+        "seru_penekanan": {
+          "n": 2,
+          "mean_word_sim": 0.9259,
+          "mean_char_sim": 0.9754,
+          "mean_spk_cos": 0.9051,
+          "mean_pitch_st": 6.73,
+          "mean_p50_hz": 121.58,
+          "mean_end_slope_st": 1.39
+        },
+        "datar_angka_ip": {
+          "n": 2,
+          "mean_word_sim": 0.9546,
+          "mean_char_sim": 0.9516,
+          "mean_spk_cos": 0.9025,
+          "mean_pitch_st": 5.64,
+          "mean_p50_hz": 120.05,
+          "mean_end_slope_st": -2.05
+        },
+        "kontras_etaling": {
+          "n": 2,
+          "mean_word_sim": 1.0,
+          "mean_char_sim": 1.0,
+          "mean_spk_cos": 0.9487,
+          "mean_pitch_st": 6.48,
+          "mean_p50_hz": 121.5,
+          "mean_end_slope_st": 0.15
+        },
+        "tkj_tutorial": {
+          "n": 2,
+          "mean_word_sim": 0.8616,
+          "mean_char_sim": 0.9381,
+          "mean_spk_cos": 0.9351,
+          "mean_pitch_st": 9.52,
+          "mean_p50_hz": 126.77,
+          "mean_end_slope_st": -1.99
+        }
+      },
+      "exag_monotonicity": {
+        "low_035_st": 6.79,
+        "high_075_st": 6.41,
+        "low_035_rms_db": -19.83,
+        "high_075_rms_db": -19.13,
+        "monotonic_pitch_ok": false,
+        "rms_delta_db": 0.7
+      },
+      "tournament_score": 0.859
+    },
+    {
+      "role": "cand_mid_ep",
+      "path": "/content/ckpt_v4/cand_mid_ep.safetensors",
+      "epoch": 2.0,
+      "val_all_speech": 3.85599,
+      "val_all_text": 1.32576,
+      "val_v4_speech": 3.93118,
+      "val_v4_text": 2.02817,
+      "l2_ea_vs_e": 0.774972,
+      "bytes": 1064843376,
+      "is_candidate": true,
+      "n_clips": 12,
+      "mean_word_sim": 0.9424,
+      "mean_char_sim": 0.9811,
+      "mean_spk_cos": 0.9267,
+      "mean_pitch_st": 7.72,
+      "mean_p50_hz": 123.06,
+      "question_f0_end_slope_st": -0.565,
+      "by_category": {
+        "mengalir_jeda": {
+          "n": 2,
+          "mean_word_sim": 1.0,
+          "mean_char_sim": 1.0,
+          "mean_spk_cos": 0.9385,
+          "mean_pitch_st": 7.23,
+          "mean_p50_hz": 125.22,
+          "mean_end_slope_st": -1.51
+        },
+        "tanya_huruf_h": {
+          "n": 2,
+          "mean_word_sim": 0.9231,
+          "mean_char_sim": 0.9923,
+          "mean_spk_cos": 0.9143,
+          "mean_pitch_st": 8.89,
+          "mean_p50_hz": 129.2,
+          "mean_end_slope_st": -0.57
+        },
+        "seru_penekanan": {
+          "n": 2,
+          "mean_word_sim": 1.0,
+          "mean_char_sim": 1.0,
+          "mean_spk_cos": 0.9244,
+          "mean_pitch_st": 6.89,
+          "mean_p50_hz": 118.92,
+          "mean_end_slope_st": -0.3
+        },
+        "datar_angka_ip": {
+          "n": 2,
+          "mean_word_sim": 0.9546,
+          "mean_char_sim": 0.9516,
+          "mean_spk_cos": 0.9054,
+          "mean_pitch_st": 6.16,
+          "mean_p50_hz": 122.02,
+          "mean_end_slope_st": -2.83
+        },
+        "kontras_etaling": {
+          "n": 2,
+          "mean_word_sim": 1.0,
+          "mean_char_sim": 1.0,
+          "mean_spk_cos": 0.9492,
+          "mean_pitch_st": 7.62,
+          "mean_p50_hz": 120.74,
+          "mean_end_slope_st": 0.37
+        },
+        "tkj_tutorial": {
+          "n": 2,
+          "mean_word_sim": 0.7768,
+          "mean_char_sim": 0.9429,
+          "mean_spk_cos": 0.9284,
+          "mean_pitch_st": 9.54,
+          "mean_p50_hz": 122.24,
+          "mean_end_slope_st": -1.46
+        }
+      },
+      "exag_monotonicity": {
+        "low_035_st": 6.77,
+        "high_075_st": 6.37,
+        "low_035_rms_db": -20.97,
+        "high_075_rms_db": -19.69,
+        "monotonic_pitch_ok": false,
+        "rms_delta_db": 1.28
+      },
+      "tournament_score": 0.8828
+    }
+  ],
+  "benchmark_30x3": {
+    "v3_1": {
+      "n_clips": 90,
+      "mean_word_sim": 0.9237,
+      "mean_char_sim": 0.9782,
+      "mean_spk_cos": 0.9252,
+      "mean_pitch_st": 7.13,
+      "mean_p50_hz": 122.27,
+      "question_f0_end_slope_st": 0.112,
+      "by_category": {
+        "mengalir_jeda": {
+          "n": 15,
+          "mean_word_sim": 0.9272,
+          "mean_char_sim": 0.9876,
+          "mean_spk_cos": 0.948,
+          "mean_pitch_st": 6.76,
+          "mean_p50_hz": 122.65,
+          "mean_end_slope_st": -0.47
+        },
+        "tanya_huruf_h": {
+          "n": 15,
+          "mean_word_sim": 0.9565,
+          "mean_char_sim": 0.993,
+          "mean_spk_cos": 0.9193,
+          "mean_pitch_st": 7.64,
+          "mean_p50_hz": 123.72,
+          "mean_end_slope_st": 0.11
+        },
+        "seru_penekanan": {
+          "n": 15,
+          "mean_word_sim": 0.9241,
+          "mean_char_sim": 0.9899,
+          "mean_spk_cos": 0.9054,
+          "mean_pitch_st": 7.24,
+          "mean_p50_hz": 119.27,
+          "mean_end_slope_st": 1.8
+        },
+        "datar_angka_ip": {
+          "n": 15,
+          "mean_word_sim": 0.8857,
+          "mean_char_sim": 0.9446,
+          "mean_spk_cos": 0.9073,
+          "mean_pitch_st": 6.03,
+          "mean_p50_hz": 118.98,
+          "mean_end_slope_st": -0.26
+        },
+        "kontras_etaling": {
+          "n": 15,
+          "mean_word_sim": 0.9526,
+          "mean_char_sim": 0.9859,
+          "mean_spk_cos": 0.9423,
+          "mean_pitch_st": 6.77,
+          "mean_p50_hz": 124.04,
+          "mean_end_slope_st": 0.71
+        },
+        "tkj_tutorial": {
+          "n": 15,
+          "mean_word_sim": 0.8963,
+          "mean_char_sim": 0.9682,
+          "mean_spk_cos": 0.9289,
+          "mean_pitch_st": 8.32,
+          "mean_p50_hz": 124.98,
+          "mean_end_slope_st": -0.69
+        }
+      }
+    },
+    "v4": {
+      "n_clips": 90,
+      "mean_word_sim": 0.9384,
+      "mean_char_sim": 0.9842,
+      "mean_spk_cos": 0.9252,
+      "mean_pitch_st": 7.02,
+      "mean_p50_hz": 122.17,
+      "question_f0_end_slope_st": 0.76,
+      "by_category": {
+        "mengalir_jeda": {
+          "n": 15,
+          "mean_word_sim": 0.9453,
+          "mean_char_sim": 0.9911,
+          "mean_spk_cos": 0.9417,
+          "mean_pitch_st": 6.77,
+          "mean_p50_hz": 123.51,
+          "mean_end_slope_st": -0.49
+        },
+        "tanya_huruf_h": {
+          "n": 15,
+          "mean_word_sim": 0.9616,
+          "mean_char_sim": 0.9928,
+          "mean_spk_cos": 0.9211,
+          "mean_pitch_st": 6.91,
+          "mean_p50_hz": 121.36,
+          "mean_end_slope_st": 0.76
+        },
+        "seru_penekanan": {
+          "n": 15,
+          "mean_word_sim": 0.9331,
+          "mean_char_sim": 0.9877,
+          "mean_spk_cos": 0.91,
+          "mean_pitch_st": 6.87,
+          "mean_p50_hz": 119.09,
+          "mean_end_slope_st": 0.33
+        },
+        "datar_angka_ip": {
+          "n": 15,
+          "mean_word_sim": 0.8994,
+          "mean_char_sim": 0.9591,
+          "mean_spk_cos": 0.9093,
+          "mean_pitch_st": 6.51,
+          "mean_p50_hz": 119.95,
+          "mean_end_slope_st": -1.02
+        },
+        "kontras_etaling": {
+          "n": 15,
+          "mean_word_sim": 0.972,
+          "mean_char_sim": 0.9949,
+          "mean_spk_cos": 0.9413,
+          "mean_pitch_st": 7.03,
+          "mean_p50_hz": 123.41,
+          "mean_end_slope_st": 0.05
+        },
+        "tkj_tutorial": {
+          "n": 15,
+          "mean_word_sim": 0.9191,
+          "mean_char_sim": 0.9794,
+          "mean_spk_cos": 0.928,
+          "mean_pitch_st": 8.04,
+          "mean_p50_hz": 125.71,
+          "mean_end_slope_st": -1.21
+        }
+      }
+    },
+    "word_sim_delta": 0.0147
+  },
+  "formants_lpc": {
+    "v3_1": {
+      "etaling": {
+        "f1_hz": 491.7,
+        "f2_hz": 1709.3,
+        "frames": 120,
+        "word_sim": 0.8182
+      },
+      "epepet": {
+        "f1_hz": 629.6,
+        "f2_hz": 1413.4,
+        "frames": 100,
+        "word_sim": 1.0
+      }
+    },
+    "v4": {
+      "etaling": {
+        "f1_hz": 515.2,
+        "f2_hz": 1753.7,
+        "frames": 134,
+        "word_sim": 0.9091
+      },
+      "epepet": {
+        "f1_hz": 649.2,
+        "f2_hz": 1507.9,
+        "frames": 108,
+        "word_sim": 1.0
+      }
+    }
+  },
+  "needs_ear_review": false,
+  "audition_ab": {
+    "wav": "audisi_v31_vs_v4_ab.wav",
+    "mp3": "audisi_v31_vs_v4_ab_128k.mp3",
+    "mp3_bytes": 1699245,
+    "items": [
+      {
+        "cat": "mengalir_jeda",
+        "raw_text": "Begini polanya, saat proyek teknis mulai membesar, kebiasaan mencatat konfigurasi justru menjadi penyelamat utama.",
+        "tts_text": "Begini polanya, saat proyék téknis mulai membesar, kebiasaan mencatat konfigurasi justru menjadi penyelamat utama.",
+        "variants": {
+          "v3_1": {
+            "asr": "Begini polanya, saat proyek teknis mulai membesar, kebiasaan mencatat konfigurasi justru menjadi penyelamat utama.",
+            "word_sim": 1.0,
+            "dur": 7.76,
+            "st": 7.03
+          },
+          "v4": {
+            "asr": "Begini polanya, saat proyek teknis mulai membesar, kebiasaan mencatat konfigurasi justru menjadi penyelamat utama.",
+            "word_sim": 1.0,
+            "dur": 8.44,
+            "st": 5.63
+          }
+        }
+      },
+      {
+        "cat": "tanya_huruf_h",
+        "raw_text": "Apakah keahlian teknis saja cukup kalau perhatian terhadap detail kecil masih sering terlewat?",
+        "tts_text": "Apakah keahlian téknis saja cukup kalau perhatian terhadap détail kecil masih sering terléwat?",
+        "variants": {
+          "v3_1": {
+            "asr": "Apakah kealian teknis saja cukup kalau perhatian terhadap detail kecil masih sering terlewat?",
+            "word_sim": 0.9231,
+            "dur": 5.88,
+            "st": 7.66
+          },
+          "v4": {
+            "asr": "Apakah kealian teknis saja cukup kalau perhatian terhadap detail kecil masih sering terlewat?",
+            "word_sim": 0.9231,
+            "dur": 6.16,
+            "st": 8.95
+          }
+        }
+      },
+      {
+        "cat": "seru_penekanan",
+        "raw_text": "Hati hati di langkah ini, jangan langsung menimpa berkas arsip lama sebelum salinannya terverifikasi!",
+        "tts_text": "Hati hati di langkah ini, jangan langsung menimpa berkas arsip lama sebelum salinannya terverifikasi!",
+        "variants": {
+          "v3_1": {
+            "asr": "Hati-hati di langkah ini, jangan langsung menimpa berkas arsip lama sebelum salinannya terverifikasi.",
+            "word_sim": 1.0,
+            "dur": 7.2,
+            "st": 6.58
+          },
+          "v4": {
+            "asr": "Hati-hati, di langkah ini, jangan langsung menimpa perkas arsip lama sebelum salinannya terverifikasi.",
+            "word_sim": 0.9286,
+            "dur": 7.08,
+            "st": 6.37
+          }
+        }
+      },
+      {
+        "cat": "datar_angka_ip",
+        "raw_text": "Hasil uji menunjukkan waktu respon 32,5 milidetik melewati 8 hop dengan kehilangan paket 0%.",
+        "tts_text": "Hasil uji menunjukkan waktu respon tiga puluh dua koma lima milidetik meléwati delapan hop dengan kehilangan pakét nol persén.",
+        "variants": {
+          "v3_1": {
+            "asr": "Hasil uji menunjukkan waktu respon 32,5 milidetik melewati 8 hop dengan kehilangan paket 0%.",
+            "word_sim": 1.0,
+            "dur": 8.72,
+            "st": 5.83
+          },
+          "v4": {
+            "asr": "Hasil uji menunjukkan waktu respon 32,5 mili detik melewati 8 hop dengan kehilangan paket 0%.",
+            "word_sim": 0.8947,
+            "dur": 8.92,
+            "st": 6.61
+          }
+        }
+      },
+      {
+        "cat": "kontras_etaling",
+        "raw_text": "Hal sepele seperti estimasi jeda dan susunan kode memang sering membuat hasil akhir sangat berbeda.",
+        "tts_text": "Hal sepélé seperti éstimasi jeda dan susunan kodé mémang sering membuat hasil akhir sangat berbéda.",
+        "variants": {
+          "v3_1": {
+            "asr": "Hal sepelai seperti estimasi jeda dan susunan kode memang sering membuat hasil akhir sangat berbeda.",
+            "word_sim": 0.9333,
+            "dur": 7.04,
+            "st": 6.75
+          },
+          "v4": {
+            "asr": "Hal sepele seperti estimasi jeda dan susunan kode memang sering membuat hasil akhir sangat berbeda.",
+            "word_sim": 1.0,
+            "dur": 7.6,
+            "st": 6.56
+          }
+        }
+      },
+      {
+        "cat": "tkj_tutorial",
+        "raw_text": "Buka router MikroTik lalu periksa pembagian VLAN, DHCP, DNS, dan jalur gateway sebelum tes traceroute.",
+        "tts_text": "Buka ruter Mikrotik lalu periksa pembagian Vi Lén, Dé Ha Cé Pé, Dé Én És, dan jalur gétwéy sebelum tés trésrut.",
+        "variants": {
+          "v3_1": {
+            "asr": "Buka router mikrotik lalu periksa pembagian VLAN, DHCP, DNS, dan jalur kedua sebelum tes traceroute.",
+            "word_sim": 0.9375,
+            "dur": 7.76,
+            "st": 7.91
+          },
+          "v4": {
+            "asr": "Buka router mikrotik, lalu periksa pembagian VLAN, DHCB, DNS, dan jalur gateway sebelum test test route.",
+            "word_sim": 0.75,
+            "dur": 8.56,
+            "st": 7.31
+          }
+        }
+      }
+    ]
+  },
+  "audition_4gaya": {
+    "wav": "audisi_v4_4gaya_blokA.wav",
+    "mp3": "audisi_v4_4gaya_blokA_128k.mp3",
+    "mp3_bytes": 1089453,
+    "items": [
+      {
+        "preset": "narator_hidup_v4",
+        "ref": "ref-v4-mengalir.wav",
+        "word_sim": 1.0,
+        "spk_cos": 0.9496,
+        "duration_sec": 10.2,
+        "p50_hz": 124.5,
+        "range_semitone": 6.71,
+        "end_slope_st": -2.34,
+        "rms_db": -20.76,
+        "asr": "Banyak orang mengira pekerjaan teknis selalu soal teori rumit, padahal di lapangan, masalah yang sering bikin macet justru datang dari hal kecil yang terlewat di awal."
+      },
+      {
+        "preset": "tegas_v4",
+        "ref": "ref-v4-tegas.wav",
+        "word_sim": 1.0,
+        "spk_cos": 0.9253,
+        "duration_sec": 13.08,
+        "p50_hz": 119.07,
+        "range_semitone": 7.56,
+        "end_slope_st": 3.82,
+        "rms_db": -20.34,
+        "asr": "Ingat baik-baik, bukan seberapa cepat kita memulai yang paling menentukan, tapi seberapa rapi kita menutup detail terakhirnya. Uji dulu di kondisi nyata sebelum dipakai rutin."
+      },
+      {
+        "preset": "datar_informatif_v4",
+        "ref": "ref-v4-datar.wav",
+        "word_sim": 0.8269,
+        "spk_cos": 0.9258,
+        "duration_sec": 25.76,
+        "p50_hz": 123.26,
+        "range_semitone": 7.56,
+        "end_slope_st": -2.42,
+        "rms_db": -20.16,
+        "asr": "Pada pengujian pertama, waktu respon tercatat 32,5 mili detik lewat 8, hop menuju alamat 109.12.168.0.1 port 8.080. Setelah jalur dirapikan, rata-ratanya turun menjadi 19,2 mili detik dengan kehilangan paket 0%."
+      },
+      {
+        "preset": "tanya_jawab_v4",
+        "ref": "ref-v4-tanya-jawab.wav",
+        "word_sim": 0.9655,
+        "spk_cos": 0.9324,
+        "duration_sec": 13.56,
+        "p50_hz": 120.18,
+        "range_semitone": 8.47,
+        "end_slope_st": -1.47,
+        "rms_db": -22.29,
+        "asr": "Pernah nggak kepikiran, kenapa keahlian teknis saja belum cukup kalau perhatian terhadap detail sebele masih terlewat? Jawabannya sederhana, karena detail kecil itulah yang menjaga sistem tetap stabil setiap hari."
+      }
+    ]
+  },
+  "drive_models_bytes": {
+    "beng_t3_v1.safetensors": 1064842928,
+    "beng_t3_v2.safetensors": 1064845896,
+    "beng_t3_v3.safetensors": 1064848224,
+    "beng_t3_v3_1.safetensors": 1064847864,
+    "beng_t3_v4.safetensors": 1064843376
+  },
+  "elapsed_sec": 2267.05
+}

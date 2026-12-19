@@ -43,6 +43,7 @@ CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 # Path model di Drive (read-only; file ini TIDAK pernah diunduh / ditimpa).
 MODELS = {
+    "v4": "/content/drive/MyDrive/beng-voice/models/beng_t3_v4.safetensors",
     "v3_1": "/content/drive/MyDrive/beng-voice/models/beng_t3_v3_1.safetensors",
     "v3": "/content/drive/MyDrive/beng-voice/models/beng_t3_v3.safetensors",
     "v2": "/content/drive/MyDrive/beng-voice/models/beng_t3_v2.safetensors",

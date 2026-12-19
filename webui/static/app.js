@@ -139,7 +139,10 @@ async function init() {
   S.init = await api("/api/init");
   const ps = $("#preset");
   ps.innerHTML = Object.entries(S.init.presets).map(([k, v]) => `<option value="${esc(k)}">${esc(v.label || k)}${v._webui ? " ★" : ""}</option>`).join("");
-  $("#model").innerHTML = Object.keys(S.init.models).map((k) => `<option value="${k}">${k === "v3_1" ? "beng_t3_v3_1 (aktif)" : "beng_t3_" + k}</option>`).join("");
+  $("#model").innerHTML = Object.keys(S.init.models).map((k) => {
+    const label = k === "v4" ? "beng_t3_v4 (baru - uji telinga)" : (k === "v3_1" ? "beng_t3_v3_1 (aktif)" : "beng_t3_" + k);
+    return `<option value="${k}">${label}</option>`;
+  }).join("");
   $("#ref").innerHTML = S.init.refs.map((r) => `<option value="${esc(r)}">${esc(r.replace("bank/", ""))}</option>`).join("");
   $("#mastering").innerHTML = Object.entries(S.init.mastering_profiles).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("") + `<option value="none">Tanpa mastering (mentah)</option>`;
   buildSliders();

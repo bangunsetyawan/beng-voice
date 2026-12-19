@@ -15,7 +15,8 @@ Seluruh checkpoint arsip tersimpan permanen di Google Drive (`/content/drive/MyD
 | **v1** | `beng_t3_v1.safetensors` | Fine-tune awal T3 (`11` rekaman / `138` klip, `18,82 mnt`) | 4 preset demo ASR `1.0000` |
 | **v2** | `beng_t3_v2.safetensors` | Tambah blok fonetik `e`/`o` & intonasi (`12` rekaman / `202` klip, `28,15 mnt`) + `infer_v2.py` | Infer `v2.2`: `30/30` chunk `1.0000`, `107.9 WPM`, `6.40 st` |
 | **v3** | `beng_t3_v3.safetensors` | Pemisahan eksplisit vokal `e` pepet (`/ə/`) vs `é` taling (`/e/`) via `etaling_lexicon.json` | `É ai`, `mémang`, `tergésér`, `éfisiénsi` = `1.0000` |
-| **v3.1 (Aktif)** | `beng_t3_v3_1.safetensors` | Bedah token `é(402)`/`É(370)` *frozen-backbone* dari `v3` + preset `narator_hidup_v31` | Probe `tergeser` naik `0.7143 -> 0.9286`; sanity `e`-pepet identik bit-for-bit (`non_et_delta=0.0`); rentang nada `6.13 st` |
+| **v3.1 (Default Aktif)** | `beng_t3_v3_1.safetensors` | Bedah token `é(402)`/`É(370)` *frozen-backbone* dari `v3` + preset `narator_hidup_v31` | Probe `tergeser` naik `0.7143 -> 0.9286`; sanity `e`-pepet identik bit-for-bit (`non_et_delta=0.0`); rentang nada `6.13 st` |
+| **v4 (Baru — Uji Telinga)** | `beng_t3_v4.safetensors` | LoRA `r=24` dari `v3.1` (bekukan `é`/`É`, `20` rekaman / `377` klip, `52,70 mnt`) + 4 preset Blok A | Benchmark 30×3 (`90` klip): unggul di 6/6 kategori (`word_sim` `0.9237 -> 0.9384`, `spk_cos` tetap `0.9252`, `?` end-slope `+0.11 -> +0.76 st`, `é` LPC terjaga) |
 
 Lihat catatan empiris lengkap di [`finetune/TUNING_FINDINGS_LOG.md`](finetune/TUNING_FINDINGS_LOG.md).
 
@@ -70,7 +71,7 @@ beng-voice/
 │   ├── runner.py                      # Orkestrator Colab, OAuth Drive, auto-stop & mastering
 │   ├── remote/                        # Skrip helper yang dijalankan di VM Colab
 │   └── static/                        # index.html, style.css, app.js
-├── finetune/                          # Pipeline dataset, training v1-v3.1, inferensi & mastering
+├── finetune/                          # Pipeline dataset, training v1-v4, inferensi & mastering
 │   ├── infer_v2.py                    # Engine inferensi Colab (Whisper guard + rubberband DSP)
 │   ├── infer_pipeline_v2.py           # Bootstrap venv312 & eksekutor inferensi di Colab
 │   ├── text_normalizer.py             # Normalizer teks & pemecah klausa/jeda
@@ -78,16 +79,16 @@ beng-voice/
 │   ├── voice_presets_v2.json          # Definisi preset suara & path model Drive
 │   ├── pronunciation_lexicon.json     # Kamus pelafalan kata/frasa & aturan tanda baca
 │   ├── etaling_lexicon.json           # Kamus e-taling (é) Bahasa Indonesia
-│   ├── ft_prepare_dataset*.py         # Pipeline persiapan dataset (v1-v3)
-│   ├── ft_train_*.py                  # Pipeline training T3 (v1-v3) & frozen token surgery v3.1
+│   ├── ft_prepare_dataset*.py         # Pipeline persiapan dataset (v1-v4)
+│   ├── ft_train_*.py                  # Pipeline training T3 (v1-v4) & frozen token surgery v3.1
 │   ├── ft_eval_*.py                   # Skrip evaluasi objektif & turnamen checkpoint
 │   ├── jobs/                          # Definisi job uji inferensi
-│   ├── TUNING_FINDINGS_LOG.md         # Log master empiris v1-v3.1
+│   ├── TUNING_FINDINGS_LOG.md         # Log master empiris v1-v4
 │   ├── LAPORAN_FINETUNE.md            # Laporan fine-tuning v1
 │   ├── LAPORAN_FINETUNE_V2.md         # Laporan fine-tuning v2
 │   ├── naskah_rekam_finetune.md       # Naskah rekam v1 (Blok 1-5)
 │   ├── naskah_rekam_v2_fonetik.md     # Naskah rekam v2 (Blok 6-8)
-│   ├── naskah_rekam_v4_prosodi.md     # Naskah rekam v4 (Blok A + Blok 9-13)
+│   ├── naskah_rekam_v4_prosodi.md     # Naskah rekam v4 (Blok A + Blok 9-14)
 │   └── PLAN_OPTIMASI_PIPELINE.md      # Roadmap optimasi normalizer, hemat Colab, v4 & skill
 └── out*/                              # Manifest & laporan evaluasi JSON terverifikasi (tanpa audio biner)
 ```
@@ -104,6 +105,6 @@ beng-voice/
 
 ## Aturan Operasional Wajib
 
-- **Jangan menimpa model lama:** arsip `.safetensors` (`v1`, `v2`, `v3`, `v3_1`) di Google Drive bersifat permanen; model baru wajib memakai versi baru (mis. `beng_t3_v4.safetensors`).
+- **Jangan menimpa model lama:** arsip `.safetensors` (`v1`, `v2`, `v3`, `v3_1`, `v4`) di Google Drive bersifat permanen; model baru wajib memakai versi baru (mis. `beng_t3_v5.safetensors`).
 - **Jangan unduh `.safetensors` ke PC lokal:** biarkan di Google Drive dan baca langsung saat sesi Colab berjalan.
 - **Selalu matikan Colab setelah selesai:** pastikan `colab stop --all; colab sessions; colab usage` menunjukkan `No active sessions found on server.` dan `Usage rate: 0.00/hr`.
