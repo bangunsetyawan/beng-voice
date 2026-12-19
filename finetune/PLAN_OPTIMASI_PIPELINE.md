@@ -1,118 +1,115 @@
 # Rencana Tersimpan — Optimasi Pipeline `beng-voice` (Normalizer, Alur 0 CCU, Hemat Colab & Suara v4)
 
-Dokumen ini menyimpan seluruh rencana peningkatan yang disepakati setelah uji live perdana Web UI (`20261219-164429_narasi`, `0.10 CCU`, saldo tersisa `604.44 CCU`) agar bisa langsung dieksekusi bertahap kapan pun Beng siap.
+Dokumen ini menyimpan seluruh rencana peningkatan yang disepakati setelah uji live perdana Web UI (`20261219-164429_narasi`, `0.10 CCU`, saldo tersisa `604.44 CCU`) dan disinkronkan penuh dengan hasil **audit kode & arsitektur dari Mus (Muse AI)** pada commit `28e8068` (19 Des 2026).
 
 ---
 
-## Ringkasan Masalah yang Ditemukan di Uji Perdana
+## Ringkasan Masalah yang Ditemukan (Uji Perdana + Audit Kode Terverifikasi)
+
+### A. Masalah Uji Perdana
 1. **Digit & desimal mentah belum dieja:** di `finetune/text_normalizer.py`, baru tahun `2000–2099` yang otomatis dikonversi. Akibatnya `8 hop` terdengar `"ad-hoc"` dan `32,5` terdengar `"38"` meski di-retry 5x penuh.
 2. **Istilah teknis TKJ/IT belum masuk kamus:** `traceroute`, `server`, `round-trip time`, `hop`, dll. belum ada di `finetune/pronunciation_lexicon.json`, memicu retry tambahan.
 3. **Startup Colab dominan di sesi pendek:** dari total `6 mnt 21 dtk`, ~`4,5 menit` habis di nyalakan VM baru + OAuth Drive + instal ulang `venv312` + download ulang bobot dasar Chatterbox & Whisper `large-v3-turbo` dari Hugging Face; render aktual 3 chunk + mastering lokalnya sendiri cepat (~`1–1,5 menit`).
 4. **Satu kalimat salah = render ulang semua:** audio per chunk belum disimpan terpisah, sehingga perbaikan kecil pada 1 kalimat saat ini mengharuskan render ulang satu naskah utuh.
 
----
-
-## Fase 1 — Matangkan Naskah 100% di Lokal (`0 CCU`, Prioritas Utama)
-Prinsip: **jangan pernah membakar CCU sebelum naskah 100% matang dan bersih di lokal.**
-
-### 1.1 Upgrade `finetune/text_normalizer.py` (Normalizer Bahasa Indonesia Lengkap)
-- **Angka bulat umum (`0` s.d. miliaran) & ribuan bertitik:** `8` → `delapan`, `150` → `seratus lima puluh`, `1.500` → `seribu lima ratus`, `100.000` → `seratus ribu`. Tahun `1900–2099` tetap mempertahankan format tahun sambung (`duaribu duapuluh tujuh`).
-- **Desimal koma Indonesia:** `32,5` → `tiga puluh dua koma lima`, `0,05` → `nol koma nol lima`, diproses **sebelum** pemecahan koma klausa agar koma desimal tidak salah menjadi jeda napas.
-- **Angka & pola teknis (TKJ / jaringan / spesifikasi):**
-  - Alamat IP: `10.10.10.1` → `sepuluh titik sepuluh titik sepuluh titik satu`
-  - Port & CIDR: `:8090`, `/24` → ejaan bersih yang disepakati
-  - Rentang angka & satuan: `80–220 Hz`, `32,5 ms`, `100 Mbps`, `1,66 GHz`, `8 GB`, `12,5%`, `Rp 150.000`, `-14 LUFS`, `+4,1 dB`
-- **Konverter Tabel Otomatis:** mendeteksi tabel Markdown (`| Kolom A | Kolom B |`) atau hasil salin-tempel Excel/tab dan mengubahnya menjadi kalimat narasi berjeda rapi per baris (tidak membacakan simbol `| --- |`).
-- **Proteksi chunk terlalu pendek:** deteksi dan peringatan bila ada tag/potongan `<= 2` kata (seperti sisa `[narator]teks[/narator]`).
-
-### 1.2 Perkaya `finetune/pronunciation_lexicon.json`
-- Tambahkan kosakata teknis yang sering dipakai Beng (jaringan/TKJ/server/AI/YouTube): `traceroute`, `round-trip time`, `server`, `router`, `hop`, `latency`, `bandwidth`, `firewall`, `MikroTik`, `DHCP`, `DNS`, `VLAN`, `SSH`, `Linux`, `Docker`, `Windows`, `WiFi`, `Ethernet`, `SSD`, `RAM`, `NVMe`, `IP`, `TCP`, `UDP`, `HTTP`, `HTTPS`, `URL`, `CLI`, dll.
-- Semua tetap dapat diedit/diuji langsung dari tab **Kamus Pelafalan** di Web UI.
-
-### 1.3 Upgrade "Uji Kering" → **Pra-Audit Naskah (`0 CCU`) + Draf Dengar Lokal (Opsional)**
-- **Lampu Audit Pra-Render di Web UI (instan, `0 CCU`):**
-  - 🔴 **Blokir / Peringatan Keras:** masih ada digit mentah, simbol aneh (`|`, `/`, `@`, `#`), atau placeholder `[narator]teks[/narator]`.
-  - 🟡 **Cek Kamus:** daftar kata berbahasa Inggris / singkatan kapital yang belum tercatat di kamus → tombol 1-klik untuk langsung menambahkan ke tab Kamus.
-  - 🟡 **Cek Ritme:** tandai chunk terlalu pendek (`<= 2` kata) atau terlalu panjang (`> 26` kata tanpa koma).
-  - 🟢 **Pratinjau Final:** tampilkan teks exact yang akan dibaca T3 (dengan highlight `é`), jumlah chunk, jeda tiap chunk, estimasi durasi, dan estimasi CCU sebelum tombol Render ditekan.
-- **Opsional — Draf Audio Lokal Gratis (`0 CCU`):**
-  - Putar pratinjau cepat naskah memakai TTS lokal ringan (Windows SAPI bawaan atau Piper TTS offline di CPU — 100% gratis, 0 CCU) khusus untuk mengecek **alur kalimat, ejaan angka/istilah, dan jeda** sebelum finalisasi ke Colab.
+### B. 8 Temuan Kode Kritis (Hasil Audit Mus — Terverifikasi Lokal)
+1. **Fallback senyap ke model `v2` & `strict=False` tanpa verifikasi kunci:** `infer_v2.py:24` masih memakai default `beng_t3_v2.safetensors`, dan `load_state_dict(..., strict=False)` di `infer_v2.py:722` menyembunyikan kunci hilang. **Perbaikan:** `model_path` wajib eksplisit + cetak basename/jumlah kunci + gagal keras bila ada `missing_keys`.
+2. **Loop retry mahal & metrik tidak jujur:** syarat early-stop `word >= 0.999 and char >= 0.99` (`infer_v2.py:585`) memaksa hampir tiap chunk membayar 5x sintesis + 5x Whisper beam5 + 5x `librosa.pyin` (padahal `pyin` tidak masuk kunci seleksi di `:564-570`); `word_similarity` rendah tidak menjadi flag (`is_clean` hanya cek `len(flags) == 0` di `:311`) sehingga chunk rusak tetap lolos tanpa status `needs_review`; `total_retries` menghitung `best_attempt - 1` (`:589`), bukan jumlah percobaan yang benar-benar terbayar.
+3. **`eval_norm` menghukum respelling kamus & `"subscribe"` substring di banned list:** `eval_norm` (`infer_v2.py:95-108`) belum menyamakan alias kamus (`Éy Pi Ai` vs `api`, `Si Pi Yu` vs `cpu`, dll.) dan `BANNED_HALLUCINATIONS` (`:30-36`) mem-flag `"subscribe"` meski memang bagian dari CTA sah di naskah.
+4. **`split_max_words` tidak dibaca kode Python:** `split_max_words: 26` di `pronunciation_lexicon.json:104` tidak pernah dibaca; kalimat panjang tanpa `,`, `;`, `:` tidak pernah dipecah (`text_normalizer.py:238`).
+5. **Blok gaya `[narator]`/`[tegas]`/`[tenang]` menimpa preset + `ref` utuh:** `STYLE_TO_PRESET` (`infer_v2.py:51-56`) melempar `[narator]` ke `narator_standar` (`ref-narator.wav`), memicu lompatan timbre mendadak di tengah naskah `narator_hidup_v31`. **Perbaikan:** ubah menjadi delta (`exag`/`speed`/`pitch`/jeda) di atas preset & `ref` aktif.
+6. **3 salinan logika jeda yang divergen:** `recommended_pause` di `text_normalizer.py:312` diabaikan `infer_v2.py`, sementara `webui/runner.py:375-395` menduplikasinya lagi. **Perbaikan:** satu helper bersama `resolve_chunk_pause` untuk ketiganya.
+7. **Mastering double single-pass `loudnorm` & default CLI lama:** `master_audio.py:341` masih default `masterA_jernih_padat`, dan baik jalur CLI MP3 (`infer_v2.py:317` + master) maupun `webui/runner.py:906` + `apply_mastering` menjalankan `loudnorm` satu-pass dua kali. **Perbaikan:** default `master_dokumenter_dinamis`, kirim WAV mentah tanpa `loudnorm` → **two-pass `loudnorm`** lokal + gerbang LUFS (`-14 ± 1`), True Peak (`<= -1.0 dBTP`), dan `flat_factor == 0.0` tertulis.
+8. **Keamanan Web UI `--host 0.0.0.0` & URL OAuth di disk:** tanpa token, `--host 0.0.0.0` membuka render (bakar CCU), edit kamus, dan stop Colab ke seluruh LAN; selain itu URL OAuth penuh tertulis di `runner.log` dan `state.json`. **Perbaikan:** token wajib untuk akses non-loopback + cek `Origin`/`Host` untuk semua `POST` + redaksi query OAuth saat menulis ke disk.
 
 ---
 
-## Fase 2 — Optimasi Colab (Pangkas Startup, Kurangi OAuth & Hemat CCU)
+## Urutan Eksekusi Revisi (Disepakati Beng + Mus)
 
-### 2.1 Strategi Utama: "Matangkan di Lokal → Render Batch Sekali Jalan"
-- Kumpulkan 1–5 naskah/segmen yang sudah **lampu hijau** di Pra-Audit (`0 CCU`) ke **Antrean Batch (Queue)** Web UI.
-- Colab menyala **1x**, OAuth **1x**, muat model ke VRAM **1x**, merender semua naskah berurutan tanpa menutup Python, mengunduh semua hasil, lalu langsung `colab stop --all` + verifikasi `0.00/hr`.
-- **Dampak terukur:** 3 naskah terpisah butuh ~`18 menit` (`~0.30 CCU`, 3x OAuth) → dalam 1 batch hanya ~`6,5 menit` (`~0.11 CCU`, 1x OAuth, hemat >60%).
+### Tahap 0 (`0 CCU` — Dokumen & Naskah Rekam v4)
+- Sinkronkan seluruh hasil audit ke dokumen ini (`finetune/PLAN_OPTIMASI_PIPELINE.md`).
+- Revisi [naskah_rekam_v4_prosodi.md](naskah_rekam_v4_prosodi.md):
+  - Pangkas **Blok A** ke `25–30` kata (`~12–15 dtk`) + tambah klip **A4 tanya-jawab** (`ref-v4-tanya-jawab.wav`) + instruksi **5 dtk room tone**.
+  - Lengkapi **Blok 12** agar seluruh kata target `é` (`energi`, `berbeda`, `pendek`, `selesai`, `E ai`, dst.) benar-benar terucap utuh + 6–8 kalimat kontras `é` awal/tengah/akhir + baca baris tabel, tanggal/jam, IP beroktet nol & port.
+  - Pecah **Blok 13** (sebelumnya `544` kata di akhir sesi) menjadi **13A (Jaringan/TKJ)**, **13B (Web/Konten/AI)**, **13C (Artikulasi/Konsonan Gugus/Angka)** dengan aturan baca **verbatim** & jadwal 2 sesi segar.
+  - Tambah **Blok 14 (`bagian14.wav`)**: kalimat imperatif tutorial (*"klik menu..., masukkan..., tekan Enter"*), kosakata harian (`online/download/setting/restart/login/password`), dan pembuka/penutup video natural.
 
-### 2.2 Cache Arsip Tunggal di Google Drive (`/content/drive/MyDrive/beng-voice/cache/`)
-- Saat ini setiap VM baru mengunduh ulang paket Python (`venv312`) + bobot dasar Chatterbox + Whisper `large-v3-turbo` (~3–4 GB dari Hugging Face).
-- Rencana: simpan arsip tunggal (`hf_cache.tar` dan/atau `venv312.tar.zst`) di Google Drive lalu ekstrak cepat ke SSD lokal VM `/content/` (menghindari baca ribuan file kecil langsung lewat FUSE Drive yang lambat).
-- **Syarat sebelum diaktifkan:** cek sisa kuota penyimpanan Google Drive Beng terlebih dahulu (butuh ruang kosong ~4–5 GB).
+### Tahap 1A (`0 CCU` — Perbaikan Kritis Kode)
+- `finetune/text_normalizer.py`: satu helper bersama `resolve_chunk_pause`, `resolve_style_preset` (delta tanpa ganti `ref`), `split_max_words=20` aktif memecah kalimat panjang di kata penghubung alami, dan `build_eval_alias_map`.
+- `finetune/infer_v2.py`: `model_path` wajib + gagal keras bila `missing_keys > 0`; `eval_norm` memakai alias kamus; `BANNED_HALLUCINATIONS` sadar konteks naskah; `pyin` hanya di kandidat pemenang; retry jujur (`attempts_paid`/`total_retries_paid`) + status `needs_review` (`word < 0.95`); seed deterministik per chunk berbasis hash isi (persiapan render parsial).
+- `finetune/master_audio.py`: default `master_dokumenter_dinamis`, two-pass `loudnorm` sejati dari WAV mentah, gerbang LUFS/True-Peak/`flat_factor` tertulis; hapus double `loudnorm` di `webui/runner.py`.
+- `webui/server.py` & `webui/runner.py`: cek `Origin`/`Host` pada semua `POST`, token autentikasi wajib untuk akses non-loopback (`--token` / auto-generate), dan redaksi URL OAuth sebelum ditulis ke `runner.log`/`state.json`.
 
-### 2.3 Mode Sesi Studio (Keep-Alive dengan Auto-Idle Shutdown)
-- Untuk sesi revisi aktif (dengar hasil → ubah 1–2 kalimat/parameter → render lagi):
-  - Worker kecil di Colab menjaga `beng_t3_v3_1` + Whisper tetap **standby di VRAM T4** sehingga render ke-2 dst cukup **~15–45 detik** tanpa OAuth ulang.
-  - Tarif T4 sangat ringan (`~1,1–1,2 CCU/jam`), namun tetap dilindungi **timer auto-mati otomatis** (mis. 15–20 menit idle → otomatis `colab stop --all` + verifikasi `0.00/hr`), **auto-refresh pil status Colab** di topbar Web UI, dan auto-stop saat server Web UI ditutup.
+### Tahap 1B (`0 CCU` — Korpus Uji Emas, Normalizer Angka/TKJ & Pra-Audit Web UI)
+- **Korpus Uji Emas (`finetune/tests/test_normalizer_golden.py`, `>= 60` kasus):** termasuk uji terima wajib naskah job perdana (`8 hop`, `32,5 milidetik`, `traceroute`, `round-trip time`, `server`) yang harus lolos **lampu hijau** setelah normalisasi (0 digit mentah), sementara sisa placeholder `[narator]teks[/narator]` memicu **lampu merah**.
+- **Normalizer Angka & Satuan Presedensi Ketat (`finetune/text_normalizer.py`):**
+  1. IPv4 + CIDR + Port (`10.10.10.1/24`, `192.168.0.1:8080`)
+  2. Rasio/jadwal/jam (`24/7`, `1:2`, `08:30 WIB`)
+  3. Versi perangkat lunak (`v3.1`, `v3.1.0`)
+  4. Mata uang Rupiah (`Rp 150.000`, `Rp1.250.000`)
+  5. Rentang angka & satuan (`80–220 Hz`, `2027–2030`)
+  6. Angka bertanda (`-14 LUFS`, `+4,1 dB`), persen (`99,9%`), dan satuan (`ms`, `Hz/kHz/MHz/GHz`, `Mbps/Gbps/kbps`, `KB/MB/GB/TB`, `dB`, `st`, `WPM`, `CCU`)
+  7. Desimal koma Indonesia (`32,5`, `0,05`) **sebelum** pemecahan koma klausa
+  8. Ribuan bertitik Indonesia (`1.500`, `100.000`, `1.250.000`)
+  9. Tahun 4 digit (`1900–2099`)
+  10. Kardinal bulat umum (`0` s.d. miliaran)
+- **Kamus TKJ/IT/Web/YouTube/Harian (`finetune/pronunciation_lexicon.json`):** ekspansi kosakata teknis + `asr_aliases` + daftar `ambiguous_conventions`.
+- **Konverter Tabel Ber-Templat dengan Persetujuan Beng:** tabel Markdown/tab ditandai sebagai **blocker merah** di Pra-Audit (tidak dikonversi diam-diam agar tidak mengarang narasi editorial); Web UI menampilkan draf templat per baris untuk disetujui Beng sebelum mengganti teks.
+- **Pra-Audit Web UI (`0 CCU`) & Auto-Refresh Colab Pill:** lampu 🔴/🟡/🟢, tombol 1-klik `+ Simpan ke Kamus` untuk istilah asing baru, estimasi durasi & CCU, konfirmasi sadar bila masih ada blocker merah sebelum Render Colab, serta auto-refresh pil status Colab di topbar saat job berjalan.
 
-### 2.4 Simpan Chunk Terpisah + **Render Parsial & Re-Assemble Lokal (`0 CCU`)**
-- Simpan file `.wav` per chunk + `chunks_manifest.json` di `out_ui/<job>/chunks/`.
-- Manfaat besar:
-  - **Ubah jeda antar kalimat / ganti profil mastering:** cukup sambung ulang lokal pakai FFmpeg (**`0 CCU`, <3 detik**).
-  - **Perbaiki 1 kalimat yang nadanya meleset dari 30 chunk:** cukup render ulang **1 chunk itu saja** (~10 detik di Colab) lalu gabungkan ulang lokal dengan 29 chunk lainnya.
+### Tahap 2 (Colab — Perintah Terpisah Beng: Instrumentasi & Benchmark)
+- Tambahkan timestamp per tahap (nyala VM, unggah, OAuth, venv, unduh HF, muat model FUSE) lalu jalankan **1 sesi benchmark** membandingkan:
+  1. Jalur terbukti `venv312` (`Python 3.12.3` + `torch 2.6.0+cu124`).
+  2. Eksperimen **`venv` Python `3.13` dengan `--system-site-packages`** memakai `torch 2.14.1+cu130` bawaan host Colab (penyimpangan sadar dari pin resmi `chatterbox-tts` yang mem-pin `torch==2.6.0` & `transformers==4.46.3`): pasang `chatterbox-tts --no-deps`, kunci `transformers==4.46.3` di venv, sediakan `libcublas.so.12` untuk `faster-whisper`/`ctranslate2`. **Syarat wajib:** harus lolos gerbang ASR & rentang nada yang sama persis dengan `venv312`; bila gagal, tetap pakai jalur terbukti `venv312`.
+  3. Prefetch unduh HF paralel dengan instal venv, plus evaluasi apakah arsip tunggal Drive benar-benar hemat `>60` detik.
+- Kurangi deadline `drivemount` dari `900s` ke `~300s` dan mulai `drivemount` segera setelah sesi aktif.
 
-### 2.5 Opsi Mode Render Dua Tingkat
-- **Mode Final (default):** verifikasi Whisper `large-v3-turbo` + auto-retry (akurasi maksimal).
-- **Mode Draf Cepat (opsional):** 1 pass atau Whisper ringan (`small`/nonaktif) saat hanya ingin cek cepat warna intonasi/tempo — memangkas waktu GPU & CCU hingga 2–3x.
+### Tahap 3 (Colab — Perintah Terpisah Beng: Worker Persisten, Persistensi Chunk & Batch)
+- **Worker persisten di VM:** muat Chatterbox + `beng_t3_v3_1` + Whisper **1x**, baca antrean job, tulis WAV mentah per chunk + manifest segera, unduh bertahap per naskah, lalu `colab stop --all` + verifikasi `0.00/hr`.
+- **Batch Queue:** 1x start VM, 1x OAuth, 1x muat model untuk beberapa naskah yang sudah lampu hijau di Pra-Audit.
+- **Cache arsip tunggal Drive** (hanya bila Tahap 2 membuktikan hemat `>60` dtk & ruang Drive cukup ~4–5 GB): arsip tunggal diekstrak ke `/content/` (JANGAN menjalankan venv/HF langsung di FUSE Drive), kunci arsip wajib memuat versi + `sha256`.
+- **Orkestrator cadangan Mus:** VM Mus memiliki `colab-cli` akun yang sama (`bangun164`, saldo CCU bersama) sehingga bisa menjadi cadangan saat WIN-NOMENA mati — dengan aturan keras **maksimal 1 orkestrator pada satu waktu**.
+
+### Tahap 4 (Colab — Perintah Terpisah Beng: Render Parsial & Mode Studio Berpagar)
+- **Render Parsial Berkunci Cache:** simpan WAV mentah tiap chunk sebelum jeda (jeda dibangkitkan ulang lokal 0 CCU saat rakit FFmpeg). Kunci cache wajib mencakup: `tts_text` akhir, `punct_type`, `exag_delta`, `explicit_pause`, `style`, seluruh parameter preset, hash file referensi, identitas model, versi jadwal retry, **seed stabil per chunk** (bukan indeks posisi), serta bendera `is_final_global_chunk` (`closing_mult 0.95`) & `is_last_chunk_of_sec`.
+- **Penilaian Sambungan:** saat render ulang 1 chunk, pilih kandidat yang `p50`/RMS-nya paling dekat dengan median tetangga (atau opsi render chunk + 2 tetangga).
+- **Mode Studio Berpagar:** berbasis worker persisten yang sama, dengan pagar ketat: timer idle terlihat `15` menit, batas keras sesi `±45` menit, unduh otomatis tiap render, cek sesi yatim saat UI dinyalakan, dan **tanpa** ping keep-alive palsu.
+
+### Tahap 5 (Paralel Kapan Saja — `0 CCU` Training: Blok A & Parameter Inferensi)
+- Uji 4 klip referensi baru dari Blok A (`ref-v4-mengalir.wav`, `ref-v4-tegas.wav`, `ref-v4-datar.wav`, `ref-v4-tanya-jawab.wav`) langsung pada `beng_t3_v3_1.safetensors`.
+- Verifikasi di runtime apakah `model.generate()` versi terpasang menerima `repetition_penalty`, `min_p`, `top_p`, `t3_speech_cond_prompt_len`; uji **1 variabel per eksperimen** (`repetition_penalty` mulai dari `1.0–1.1` karena token speech wajar berulang).
+
+### Tahap 6 (`0 CCU` — Custom Skill Lokal `indonesian-voice-cloning`)
+- Bungkus SOP empiris `beng-voice` (`v1`–`v4`) ke `~/.gemini/config/skills/indonesian-voice-cloning/SKILL.md` (riset Marketplace & GitHub terverifikasi: belum ada skill publik khusus fine-tuning klon suara Bahasa Indonesia native).
+
+### Tahap 7 (Colab — Perintah Terpisah Beng: Training `beng_t3_v4.safetensors`)
+Syarat sebelum training dimulai: rekaman **Blok 9–14** selesai + **test set evaluasi baru siap**:
+- **Evaluasi baru (wajib sebelum training):**
+  - Split held-out **per berkas sumber** (bukan acak per klip dari 12 berkas sama agar tidak bocor).
+  - Test set `>= 30` kalimat x `3` seed (tidak memakai ulang 6 kalimat turnamen v2 yang terkontaminasi).
+  - Metrik objektif berlapis: **formant F1/F2 `é` vs `e`** (karena Whisper menormalisasi `é -> e`), **ECAPA speaker cosine**, **kemiringan F0 akhir kalimat `?`**, ground truth dari naskah verbatim Blok 9–14, serta **A/B buta telinga Beng**.
+- **Arsitektur Training `beng_t3_v4.safetensors` (file baru, arsip `v1`–`v3_1` utuh):**
+  - **Jalur utama: LoRA (`r=16–32`) berangkat dari `beng_t3_v3_1.safetensors`** (mengingat `v3` full-train mengkolapskan `é` ke `L2=0.00062` dan pemenang selalu di epoch awal); evaluasi tiap `0.5` epoch, maks `6–8` epoch.
+  - **Perlindungan `é`/`É`:** bekukan baris `é(402)`/`É(370)` (`LR=0`) selama training v4 + ukur `L2(é, e)` dan probe `é` di tiap kandidat (kolaps = gugur atau jalankan resep bedah v3.1 sebagai penutup).
+  - **Continuous Prosody Conditioning:** hitung skalar hanya dari **rentang F0 persentil** klip Beng (keluarkan RMS agar slider `exaggeration` tidak berubah jadi kenop volume; `emotion_adv_fc` tetap beku; verifikasi respons monoton slider).
+  - **CFG Conditioning Dropout (`10%`):** drop sebagian emotion/cond prompt, **JANGAN** drop speaker embedding (menghindari pengenceran identitas suara).
+  - **Bobot Loss:** `loss_text` di kisaran `0.10–0.25` (dibanding `0.05` di v3.1 / `1.0` di v3) dengan fokus utama pada `loss_speech`.
+  - **Silero VAD + Transkrip Terkoreksi:** pakai transkrip manual terkoreksi untuk Blok 12–13 dan simpan penanda penekanan Blok 11 secara manual.
+  - **S3Gen (`beng_s3gen_v4.safetensors`):** diparkir terakhir; hanya dicoba bila metrik speaker cosine membuktikan tekstur mikro masih kurang.
 
 ---
 
-## Fase 3 — Optimasi Suara Beng & Upgrade Arsitektur Fine-Tuning `v4`
-Acuan naskah tersimpan di `finetune/naskah_rekam_v4_prosodi.md` (termasuk **Blok A** + **Blok 9–13**).
+## Keputusan Telinga Beng (Ambiguitas Pelafalan yang Diparkir)
 
-### 3.1 Tahap Cepat (`0 CCU` training)
-- Rekam **Blok A** (3 klip referensi 12–15 detik: `ref-v4-mengalir.wav`, `ref-v4-tegas.wav`, `ref-v4-datar.wav`) → bersihkan lokal & taruh di `bank/` → langsung uji pada `beng_t3_v3_1.safetensors`.
+Hal-hal berikut **tidak ditebak diam-diam** — normalizer memberikan default sementara yang konsisten dan menandainya secara transparan di Pra-Audit agar Beng dapat mengunci preferensi akhirnya di tab **Kamus Pelafalan**:
 
-### 3.2 Parameter Inferensi Tambahan (Belum Diekspos di `infer_v2.py` / Web UI)
-Saat ini `synth_raw()` di `finetune/infer_v2.py` baru memakai `exaggeration`, `cfg_weight`, dan `temperature`. Untuk kontrol artikulasi dan prosodi yang lebih presisi (terutama pada istilah serapan & konsonan gugus), tambahkan dukungan parameter bawaan Chatterbox T3 berikut ke `voice_presets_v2.json`, `infer_v2.py`, dan Web UI (di bagian *Parameter Lanjutan*):
-- **`repetition_penalty` (`1.10–1.50`):** mencegah pengulangan suku kata / gagap pada kata panjang & istilah asing.
-- **`min_p` (`0.02–0.15`) & `top_p` (`0.85–1.00`):** memangkas token liar/selip konsonan tanpa membekukan dinamika intonasi (lebih halus daripada menurunkan `temperature` secara agresif).
-- **`t3_speech_cond_prompt_len`:** uji variasi panjang prompt conditioning referensi untuk keseimbangan kemiripan warna suara vs fleksibilitas intonasi.
-
-### 3.3 Upgrade Pipeline Training `v4` (`beng_t3_v4.safetensors` — File Baru, Arsip Lama Utuh)
-Gabungkan **Blok 9–13** (`~16–18 menit`) dengan 12 rekaman lama (`~28 menit` → total **`~44–46 menit`** audio bersih) dengan 6 peningkatan di atas `ft_train_t3_v3.py`:
-1. **Continuous Acoustic Prosody Conditioning:** ganti `EMOTION_MAP` 4 angka statis (`0.35 / 0.50 / 0.62 / 0.74`) dengan skor `emotion_val` kontinu per klip yang dihitung langsung dari **rentang F0 (semitone) + energi RMS + tanda baca (`?`/`!`)** tiap klip asli Beng, sehingga kontrol `exaggeration` saat inferensi memetakan dinamika suara Beng secara halus.
-2. **CFG Conditioning Dropout (`10%`):** acak drop conditioning saat training agar kontrol `cfg_weight` saat inferensi jauh lebih responsif dan bersih.
-3. **Differential / Layer-wise LR + Speech-Focused Loss:** beri bobot loss lebih tinggi pada `speech_logits` (mis. `0.25 * loss_text + 1.0 * loss_speech`) dan pisahkan LR untuk `text_emb`/`text_head` agar jarak embedding `é`/`É` hasil bedah `v3.1` tetap terjaga tajam.
-4. **Silero VAD + Oversampling Fonem Sulit (`ft_prepare_dataset_v4.py`):** potong hening ujung presisi tanpa merusak jeda internal, perluas `PHONETIC_INITIAL_PROMPT` Whisper dengan kosakata Blok 9–13, dan tambahkan tag fokus `has_hard_cluster` (`kh/sy/ny/h-tengah/gugus konsonan`), `has_acronym`, dan `has_numeric_spoken`.
-5. **Turnamen Kandidat Full T3 vs LoRA (rank 32/64):** mengadaptasi praktik `gokhaneraslan/chatterbox-finetuning`, adu hasil Full T3 (layer-wise LR) melawan LoRA T3 di evaluasi objektif (Whisper word/char sim + pitch range + probe `e`/`é` + probe serapan/angka).
-6. **Eksperimen Opsional Decoder `S3Gen`:** bila setelah T3 `v4` kemiripan tekstur vokal mikro masih ingin dinaikkan, uji adaptasi ringan S3Gen CFM decoder dan simpan terpisah sebagai `beng_s3gen_v4.safetensors` *(tanpa mengubah file lama)*.
-
----
-
-## Fase 4 — Riset Skill GitHub & Custom Skill Native Bahasa Indonesia
-### 4.1 Hasil Penelusuran Nyata (Terverifikasi)
-- **Agent Marketplace:** `0` plugin/skill tersedia untuk TTS / voice cloning / Chatterbox.
-- **GitHub Agent Skills (`SKILL.md`):** yang ada di publik baru sebatas wrapper zero-shot inferensi berbahasa Inggris/umum — **belum ada skill publik yang khusus menangani fine-tuning klon suara Bahasa Indonesia native**:
-  - `oyi77/1ai-skills` (`voice-chatterbox-tts`) — wrapper CLI inferensi Chatterbox + Whisper word-level timing.
-  - `beatra-ai/ai-voice-cloning-skill` — workflow voice cloning zero-shot umum.
-  - `kedbin/chatterbox-skills` — otomasi voiceover Chatterbox Turbo.
-  - `SamurAIGPT/open-ai-voice-agent` (`agents/voice-cloning/SKILL.md`) — blueprint umum narasi/dubbing.
-- **GitHub Fine-Tuning Toolkits (acuan teknis untuk diadaptasi ke `v4`):**
-  - `gokhaneraslan/chatterbox-finetuning` — toolkit fine-tuning Chatterbox (LoRA/full, Silero VAD, smart vocab extension, dukungan `s3gen`).
-  - `grandhigh/Chatterbox-TTS-Indonesian` — checkpoint dasar Bahasa Indonesia yang menjadi fondasi `beng-voice`.
-
-### 4.2 Rencana Membuat Custom Skill Lokal Permanen (`indonesian-voice-cloning`)
-- Karena ilmu empiris `beng-voice` (`v1`–`v3.1`: pemisahan token `é`/`É`, frozen token surgery, WPM guard, adaptive consonant-lock retry, normalisasi angka/singkatan Indonesia, mastering lokal FFmpeg, dan SOP Colab anti-bocor CCU) justru lebih lengkap daripada skill publik yang ada, kita dapat membungkusnya menjadi **Custom Skill standar `SKILL.md`** lokal (mis. `~/.gemini/config/skills/indonesian-voice-cloning/SKILL.md`).
-- Manfaatnya: setiap sesi baru di masa depan (termasuk untuk proyek suara lain atau versi `v4`+) langsung mewarisi protokol training, evaluasi, dan inferensi klon suara Bahasa Indonesia native tanpa harus mengulang riset atau menjelaskan aturan dari awal.
-
----
-
-## Urutan Eksekusi yang Disarankan Nanti
-1. **Fase 1 (0 CCU):** Normalizer lengkap (angka/desimal/IP/satuan/tabel) + kamus TKJ + Pra-Audit Naskah Web UI + auto-refresh topbar Colab.
-2. **Fase 3.1 (0 CCU training) & 3.2:** Uji 3 klip referensi baru dari Blok A (`naskah_rekam_v4_prosodi.md`) + buka parameter `top_p`, `min_p`, `repetition_penalty` di `infer_v2.py` & Web UI.
-3. **Fase 2:** Batch Queue + Simpan Chunk / Render Parsial + Mode Sesi Studio (auto-idle stop) + opsi cache HF/venv di Drive.
-4. **Fase 4 (0 CCU):** Bangun custom skill lokal `indonesian-voice-cloning` (`SKILL.md`).
-5. **Fase 3.3:** Fine-tune `beng_t3_v4.safetensors` setelah rekaman Blok 9–13 selesai.
+| Pola / Istilah | Default Sementara di Normalizer / Kamus | Alternatif yang Perlu Keputusan Telinga Beng |
+| :--- | :--- | :--- |
+| Port angka (`:8090`, `:8080`) | `port delapan nol sembilan nol` (digit-per-digit untuk port 4 digit) | `port delapan ribu sembilan puluh` |
+| IP beroktet nol (`192.168.0.1`) | `... titik nol titik satu` | `... titik kosong titik satu` |
+| `HTTPS` | `Ha Té Té Pé És` | `Éyc Ti Ti Pi És` |
+| `SSH` | `És És Ha` | `És És Éyc` |
+| `VLAN` | `Vi Lén` | `Fi Lan` |
+| `router` | `ruter` | `rauter` |
+| `cache` | `kés` | `céce` / `kasy` |
+| `WiFi` | `Wai Fai` | `Wi Fi` |
