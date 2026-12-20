@@ -7,6 +7,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 import urllib.request
 from pathlib import Path
 
@@ -255,6 +256,323 @@ class TestTempoGuardAndPartialAggregation(unittest.TestCase):
         self.assertIn("enqueued_ts", script)
         self.assertIn("JOBSTAT=", script)
         self.assertIn("tmp.replace(dst)", script)
+
+
+class TestWarmSessionIntegration(unittest.TestCase):
+    def test_warm_session_preview_cache_sync_and_seed_bump(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="bv_ws_pv_") as td:
+            cache_dir = Path(td) / "chunk_cache"
+            ws = runner.WarmSessionManager()
+            model_id = "beng_t3_v3_1.safetensors:1064847864"
+            ws.register_ready("bvwarm1", "v3_1", model_id, ccu_before=600.0)
+            try:
+                with mock.patch.object(runner, "CHUNK_CACHE_DIR", cache_dir):
+                    text1 = "Kalimat pertama selesai. Kalimat kedua selesai."
+                    pv1 = runner.preview(
+                        {"text": text1, "preset": "sederhana_narator_hidup", "model": "v3_1"},
+                        warm_session=ws,
+                    )
+                    self.assertEqual(len(pv1["chunks"]), 2)
+                    self.assertTrue(all(not c["cached"] for c in pv1["chunks"]))
+
+                    # Verify parity with colab_worker compute_chunk_cache_key (unrounded exag_used)
+                    c0 = pv1["chunks"][0]
+                    eff = pv1["effective_preset"]
+                    active0 = tn.resolve_style_preset(eff, c0["style_override"])
+                    exag_raw = min(
+                        0.95,
+                        max(0.20, float(active0["exaggeration"]) + (0.03 if c0["punct_type"] == "clause" else 0.0)),
+                    )
+                    expected_k0 = cc.compute_chunk_cache_key(
+                        tts_text=c0["tts_text"],
+                        punct_type=c0["punct_type"],
+                        effective_preset=active0,
+                        ref_sha256=cc.file_sha256(runner.BASE / active0["ref"]),
+                        model_identity=model_id,
+                        chunk_seed=c0["chunk_seed"],
+                        style_override=c0["style_override"],
+                        explicit_pause_sec=None,
+                        is_last_chunk_of_sec=False,
+                        is_final_global_chunk=False,
+                        q_boost=pv1["q_boost"],
+                        e_boost=pv1["e_boost"],
+                        exag_used=exag_raw,
+                    )
+                    self.assertEqual(c0["cache_key"], expected_k0)
+
+                    ws.record_job_completion("v3_1", model_id, [c["cache_key"] for c in pv1["chunks"]])
+                    pv2 = runner.preview(
+                        {"text": text1, "preset": "sederhana_narator_hidup", "model": "v3_1"},
+                        warm_session=ws,
+                    )
+                    self.assertTrue(all(c["cached"] for c in pv2["chunks"]))
+
+                    pv3 = runner.preview(
+                        {"text": "Kalimat pertama selesai. Kalimat kedua berubah.", "preset": "sederhana_narator_hidup", "model": "v3_1"},
+                        warm_session=ws,
+                    )
+                    self.assertTrue(pv3["chunks"][0]["cached"])
+                    self.assertFalse(pv3["chunks"][1]["cached"])
+
+                    store = cc.ChunkCacheStore(cache_dir)
+                    store.bump_seed(c0["slot_id"], c0["chunk_seed"])
+                    pv4 = runner.preview(
+                        {"text": text1, "preset": "sederhana_narator_hidup", "model": "v3_1"},
+                        warm_session=ws,
+                    )
+                    self.assertFalse(pv4["chunks"][0]["cached"])
+                    self.assertTrue(pv4["chunks"][1]["cached"])
+            finally:
+                ws._stop_watchdog.set()
+
+    def test_warm_session_busy_blocks_idle_timeout_not_hard_limit(self) -> None:
+        ws = runner.WarmSessionManager(idle_timeout_sec=900, hard_limit_sec=3600)
+        ws.active = True
+        ws.started_ts = 1000.0
+        ws.last_activity_ts = 1000.0
+        ws.job_busy = True
+        self.assertIsNone(ws.should_auto_stop(now_ts=2000.0))
+        self.assertEqual(ws.should_auto_stop(now_ts=4600.0), "hard_limit")
+        ws.job_busy = False
+        self.assertEqual(ws.should_auto_stop(now_ts=2000.0), "idle_timeout")
+
+    def test_worker_wait_scripts_and_model_swap_helper(self) -> None:
+        w1 = runner.build_worker_wait_script("job_a", wait_slice_sec=5.0, poll_sec=0.15)
+        w2 = runner.build_worker_submit_wait_script("job_a", {"job_id": "job_a"}, wait_slice_sec=5.0, poll_sec=0.15)
+        for scr in (w1, w2):
+            self.assertIn("WSTATE=", scr)
+            self.assertIn("JOBSTAT=", scr)
+            compile(scr, "<wait_script>", "exec")
+
+        self.assertEqual(colab_worker.ETALING_PATH, Path("/content/etaling_lexicon.json"))
+        cur = Path("/content/drive/MyDrive/beng-voice/models/beng_t3_v3_1.safetensors")
+        self.assertIsNone(colab_worker.resolve_requested_model_path({"model_path": str(cur)}, cur))
+        v4_str = "/content/drive/MyDrive/beng-voice/models/beng_t3_v4.safetensors"
+        self.assertEqual(colab_worker.resolve_requested_model_path({"model_path": v4_str}, cur), Path(v4_str))
+
+        tpl = (WEBUI_DIR / "remote" / "launch_worker.py").read_text(encoding="utf-8")
+        for ph in ("__MODEL_PATH__", "__IDLE_TIMEOUT__", "__HARD_LIMIT__", "LAUNCHED_WORKER_PID="):
+            self.assertIn(ph, tpl)
+        rendered = (
+            tpl.replace("__MODEL_PATH__", json.dumps(str(cur)))
+            .replace("__IDLE_TIMEOUT__", "900")
+            .replace("__HARD_LIMIT__", "3540")
+        )
+        compile(rendered, "<launch_worker>", "exec")
+
+    def test_warm_job_reuse_and_session_stop_mocked(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="bv_ws_job_") as td:
+            root = Path(td)
+            jobs_dir = root / "jobs"
+            out_dir = root / "out_ui"
+            cache_dir = root / "chunk_cache"
+            ws = runner.WarmSessionManager()
+            new_calls: list[list[str]] = []
+            mount_calls = 0
+            stop_calls = 0
+            submitted_payloads: list[dict] = []
+            last_report_json: dict = {}
+
+            def fake_status() -> dict:
+                return {
+                    "sessions_text": "No active sessions found on server.",
+                    "usage_text": "Current balance: 600.00 compute units\nUsage rate: 0.00/hr",
+                    "no_sessions": True,
+                    "rate_zero": True,
+                    "balance": 600.0,
+                    "checked_at": "2026-12-20 18:35:00",
+                    "ok": True,
+                }
+
+            def fake_stop_all(log=None, attempts: int = 4) -> dict:
+                nonlocal stop_calls
+                stop_calls += 1
+                return {**fake_status(), "verified": True, "attempt": 1}
+
+            def fake_drivemount(_self) -> None:
+                nonlocal mount_calls
+                mount_calls += 1
+
+            def fake_run_colab(args: list[str], timeout: float = 180, cancel_event=None) -> tuple[int, str]:
+                nonlocal last_report_json
+                cmd = args[0]
+                if cmd == "new":
+                    new_calls.append(args)
+                    return 0, "Session created"
+                if cmd == "upload":
+                    return 0, "Uploaded"
+                if cmd == "download":
+                    remote_path, local_dst = args[3], Path(args[4])
+                    local_dst.parent.mkdir(parents=True, exist_ok=True)
+                    if remote_path.endswith(".json"):
+                        local_dst.write_text(json.dumps(last_report_json), encoding="utf-8")
+                    else:
+                        local_dst.write_bytes(b"FAKEAUDIO" * 32)
+                    return 0, "Downloaded"
+                if cmd == "exec":
+                    script_path = Path(args[args.index("-f") + 1])
+                    name = script_path.name
+                    if name == "gpu_check.py":
+                        return 0, "GPU=Tesla T4, 15360 MiB"
+                    if name == "extract_bundle.py":
+                        return 0, "BUNDLE_OK"
+                    if name == "verify_model.py":
+                        return 0, "MODEL_OK size=1064847864 path=/content/drive/MyDrive/beng-voice/models/beng_t3_v3_1.safetensors"
+                    if name == "launch_worker.py":
+                        return 0, "LAUNCHED_WORKER_PID=4242"
+                    if name == "check_worker.py":
+                        return 0, "BVWORKER=" + json.dumps({
+                            "pid": 4242,
+                            "alive": True,
+                            "state": {"status": "READY", "model_identity": "beng_t3_v3_1.safetensors:1064847864"},
+                            "tail": ["WORKER_READY"],
+                        })
+                    if name == "submit_wait.py":
+                        src = script_path.read_text(encoding="utf-8")
+                        for ln in src.splitlines():
+                            if ln.startswith("payload = json.loads("):
+                                payload_str = json.loads(ln[len("payload = json.loads("):-1])
+                                payload = json.loads(payload_str)
+                                submitted_payloads.append(payload)
+                                jid = payload["job_id"]
+                                last_report_json = {
+                                    "job_id": jid,
+                                    "model_identity": "beng_t3_v3_1.safetensors:1064847864",
+                                    "total_duration_sec": 3.5,
+                                    "elapsed_sec": 2.4,
+                                    "total_words": 6,
+                                    "overall_wpm": 102.9,
+                                    "overall_pitch": {"p50_hz": 120.0, "range_semitone": 4.2},
+                                    "mean_chunk_word_similarity": 1.0,
+                                    "mean_chunk_char_similarity": 1.0,
+                                    "cache_hits": 1 if len(submitted_payloads) > 1 else 0,
+                                    "cache_misses": 1,
+                                    "sections": [{
+                                        "section": 1,
+                                        "chunks": [{
+                                            "chunk_index": 1,
+                                            "tts_text": "Halo dunia.",
+                                            "asr_text": "Halo dunia.",
+                                            "word_similarity": 1.0,
+                                            "char_similarity": 1.0,
+                                            "wpm": 102.9,
+                                            "slot_id": cc.chunk_slot_id("Halo dunia.", "period"),
+                                            "chunk_seed_base": 1500,
+                                            "cache_key": f"ck_{len(submitted_payloads)}",
+                                            "from_cache": len(submitted_payloads) > 1,
+                                        }],
+                                    }],
+                                }
+                                done = {
+                                    "job_id": jid,
+                                    "status": "DONE",
+                                    "outputs": {
+                                        "raw_wav": f"/content/out_worker/{jid}/raw.wav",
+                                        "fast_mp3": f"/content/out_worker/{jid}/fast.mp3",
+                                        "report_json": f"/content/out_worker/{jid}/rep.json",
+                                    },
+                                }
+                                return 0, (
+                                    'WSTATE={"status":"READY","chunks_done":1,"chunks_total":1}\n'
+                                    'VM_WAIT_SEC=0.15\n'
+                                    f"JOBSTAT={json.dumps(done)}"
+                                )
+                raise AssertionError(f"Unexpected colab args: {args}")
+
+            with (
+                mock.patch.object(runner, "JOBS_DIR", jobs_dir),
+                mock.patch.object(runner, "OUT_DIR", out_dir),
+                mock.patch.object(runner, "CHUNK_CACHE_DIR", cache_dir),
+                mock.patch.object(runner, "colab_status", side_effect=fake_status),
+                mock.patch.object(runner, "colab_stop_all_verified", side_effect=fake_stop_all),
+                mock.patch.object(runner, "run_colab", side_effect=fake_run_colab),
+                mock.patch.object(runner.Job, "_drivemount", fake_drivemount),
+            ):
+                base_params = {
+                    "text": "Halo dunia.",
+                    "basename": "tes_hangat",
+                    "preset": "sederhana_narator_hidup",
+                    "model": "v3_1",
+                    "mastering": "none",
+                    "keep_warm": True,
+                    "idle_timeout_min": 15,
+                }
+                j1 = runner.Job(dict(base_params), dry_run=False, warm_session=ws)
+                j1.run()
+                self.assertEqual(j1.status, "done", j1.error)
+                self.assertTrue(j1.session_kept_alive)
+                self.assertFalse(j1.reused_warm_session)
+                self.assertTrue(ws.active)
+                self.assertEqual(ws.jobs_completed, 1)
+                self.assertEqual(len(new_calls), 1)
+                self.assertEqual(mount_calls, 1)
+                self.assertEqual(stop_calls, 0)
+
+                cc.ChunkCacheStore(cache_dir).bump_seed(cc.chunk_slot_id("Halo dunia.", "period"), 1500)
+                j2 = runner.Job(dict(base_params, idle_timeout_min=30), dry_run=False, warm_session=ws)
+                j2.run()
+                self.assertEqual(j2.status, "done", j2.error)
+                self.assertTrue(j2.reused_warm_session)
+                self.assertTrue(j2.session_kept_alive)
+                self.assertEqual(len(new_calls), 1)
+                self.assertEqual(mount_calls, 1)
+                self.assertEqual(ws.jobs_completed, 2)
+                self.assertEqual(ws.idle_timeout_sec, 1800)
+                self.assertEqual(stop_calls, 0)
+
+                p2 = submitted_payloads[1]
+                self.assertIn("manifest_seeds", p2)
+                self.assertTrue(p2["manifest_seeds"])
+                self.assertIn("lexicon_cfg", p2)
+                self.assertIn("etaling_cfg", p2)
+
+                res = ws.stop(reason="user", force_colab_stop=True)
+                self.assertTrue(res["verified"])
+                self.assertEqual(stop_calls, 1)
+                self.assertFalse(ws.active)
+                self.assertEqual(ws.vm_cached_keys, set())
+                self.assertEqual(ws.last_stop_reason, "user")
+
+    def test_server_session_stop_and_emergency_stop_reset_warm_session(self) -> None:
+        srv = server.create_server("127.0.0.1", 0, auth_token=None)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        fake_stopped = {
+            "verified": True,
+            "no_sessions": True,
+            "rate_zero": True,
+            "balance": 600.0,
+            "sessions_text": "No active sessions found on server.",
+            "usage_text": "Usage rate: 0.00/hr",
+            "checked_at": "2026-12-20 18:36:00",
+            "ok": True,
+        }
+        try:
+            base = f"http://127.0.0.1:{port}"
+            with mock.patch.object(runner, "colab_stop_all_verified", return_value=fake_stopped):
+                for ep in ("/api/session/stop", "/api/colab/stop"):
+                    server.WARM_SESSION.active = True
+                    server.WARM_SESSION.worker_ready = True
+                    server.WARM_SESSION.session = "bvmock"
+                    server.WARM_SESSION.vm_cached_keys = {"k1"}
+                    req = urllib.request.Request(
+                        f"{base}{ep}",
+                        data=b"{}",
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req, timeout=5) as resp:
+                        self.assertEqual(resp.status, 200)
+                        body = json.loads(resp.read().decode("utf-8"))
+                        self.assertTrue(body["verified"])
+                    self.assertFalse(server.WARM_SESSION.active)
+                    self.assertEqual(server.WARM_SESSION.vm_cached_keys, set())
+        finally:
+            server.WARM_SESSION._stop_watchdog.set()
+            srv.shutdown()
+            srv.server_close()
+            t.join(timeout=3)
 
 
 if __name__ == "__main__":

@@ -26,8 +26,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import runner  # noqa: E402
 
 STATIC = runner.WEBUI / "static"
-MANAGER = runner.JobManager()
 WARM_SESSION = runner.WarmSessionManager()
+MANAGER = runner.JobManager(warm_session=WARM_SESSION)
 mimetypes.add_type("audio/mpeg", ".mp3")
 mimetypes.add_type("audio/wav", ".wav")
 mimetypes.add_type("application/javascript", ".js")
@@ -231,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             body = self._body()
             if path == "/api/preview":
-                return self._json(runner.preview(body))
+                return self._json(runner.preview(body, warm_session=WARM_SESSION))
             if path == "/api/render":
                 job = MANAGER.start(body.get("params") or {}, bool(body.get("dry_run")))
                 return self._json({"ok": True, "id": job.id})
@@ -266,12 +266,15 @@ class Handler(BaseHTTPRequestHandler):
                     bumped["job_id"] = job.id
                 return self._json(bumped)
             if path == "/api/session/stop":
-                return self._json(WARM_SESSION.stop(reason="user"))
+                job = MANAGER.current
+                if job and job.status in ("running", "need_oauth"):
+                    job.cancel_event.set()
+                return self._json(WARM_SESSION.stop(reason="user", force_colab_stop=True))
             if path == "/api/colab/stop":
                 job = MANAGER.current
                 if job and job.status in ("running", "need_oauth"):
                     job.cancel_event.set()
-                return self._json(runner.colab_stop_all_verified())
+                return self._json(WARM_SESSION.stop(reason="emergency", force_colab_stop=True))
             return self._err("not found", 404)
         except (ValueError, RuntimeError) as exc:
             return self._err(str(exc), 400)
@@ -311,7 +314,7 @@ def main() -> None:
     if token:
         print(f"Auth token aktif (wajib untuk akses non-lokal): {token}")
         print(f"Contoh buka dari HP/Tailscale: http://<IP-TAILSCALE>:{args.port}/?token={token}")
-    print("Tutup jendela ini / Ctrl+C untuk berhenti. Colab dimatikan otomatis di akhir tiap job.")
+    print("Tutup jendela ini / Ctrl+C untuk berhenti. Sesi Colab hangat otomatis mati saat idle/60m atau saat server ditutup.")
     if not args.no_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
@@ -320,10 +323,11 @@ def main() -> None:
         pass
     finally:
         job = MANAGER.current
-        if job and job.status in ("running", "need_oauth"):
-            print("Job masih berjalan -> mematikan Colab demi keamanan CCU...")
-            job.cancel_event.set()
-            print(runner.colab_stop_all_verified())
+        if (job and job.status in ("running", "need_oauth")) or WARM_SESSION.active:
+            print("Job/sesi Colab masih aktif -> mematikan Colab demi keamanan CCU...")
+            if job and job.status in ("running", "need_oauth"):
+                job.cancel_event.set()
+            print(WARM_SESSION.stop(reason="server_shutdown", force_colab_stop=True))
         srv.server_close()
 
 

@@ -33,6 +33,7 @@ for _cand_dir in (str(Path(__file__).resolve().parent), "/content"):
 
 import chunk_cache as cc  # noqa: E402
 import infer_v2  # noqa: E402
+import text_normalizer as tn  # noqa: E402
 from text_normalizer import (  # noqa: E402
     build_eval_alias_map,
     resolve_chunk_pause,
@@ -53,7 +54,19 @@ STATE_PATH = Path("/content/worker_state.json")
 STARTUP_TIMING_PATH = Path("/content/worker_startup_timing.json")
 PRESETS_PATH = Path("/content/voice_presets_v2.json")
 LEXICON_PATH = Path("/content/pronunciation_lexicon.json")
+ETALING_PATH = Path("/content/etaling_lexicon.json")
 DRIVE_TESTS_DIR = Path("/content/drive/MyDrive/beng-voice/tests")
+
+
+def resolve_requested_model_path(job: dict[str, Any], current_model_path: Path) -> Path | None:
+    """Return validated model Path if job requests a different T3 checkpoint than currently loaded."""
+    raw = str(job.get("model_path") or "").strip()
+    if not raw:
+        return None
+    req = infer_v2.validate_model_path({"model_path": raw})
+    if str(req) == str(current_model_path):
+        return None
+    return req
 
 
 def now_wib() -> str:
@@ -346,6 +359,11 @@ def process_render_job(
     e_boost = float(job.get("e_boost", 0.16))
 
     lex_path = LEXICON_PATH
+    if isinstance(job.get("lexicon_cfg"), dict):
+        write_json_atomic(LEXICON_PATH, job["lexicon_cfg"])
+    if isinstance(job.get("etaling_cfg"), dict):
+        write_json_atomic(ETALING_PATH, job["etaling_cfg"])
+    tn._ETALING_CACHE.clear()
     alias_map = build_eval_alias_map(lex_path)
 
     job_out_dir = OUT_ROOT / job_id
@@ -660,6 +678,7 @@ def process_render_job(
         "seam_checks": seam_checks,
         "neighbor_rerendered": neighbor_rerendered,
         "total_duration_sec": total_dur,
+        "elapsed_sec": total_job_sec,
         "total_words": total_words,
         "overall_wpm": overall_wpm,
         "overall_pitch": full_pitch,
@@ -821,6 +840,8 @@ def main() -> int:
     startup["gpu_info"] = gpu_info
     startup["egress_info"] = egress_info
 
+    idle_timeout_sec = int(args.idle_timeout)
+
     def _write_state(status: str, **extra: Any) -> None:
         now_m = time.monotonic()
         payload = {
@@ -831,7 +852,7 @@ def main() -> int:
             "egress_info": egress_info,
             "uptime_sec": round(now_m - t_start, 1),
             "hard_limit_sec": args.hard_limit,
-            "idle_timeout_sec": args.idle_timeout,
+            "idle_timeout_sec": idle_timeout_sec,
             "updated_at_wib": now_wib(),
             **extra,
         }
@@ -880,7 +901,7 @@ def main() -> int:
             print(f"WORKER_AUTO_STOP reason=HARD_LIMIT uptime={uptime:.1f}s", flush=True)
             _write_state("STOPPED_HARD_LIMIT", jobs_completed=jobs_completed, idle_sec=round(idle, 1))
             break
-        if idle >= args.idle_timeout:
+        if idle >= idle_timeout_sec:
             print(f"WORKER_AUTO_STOP reason=IDLE_TIMEOUT idle={idle:.1f}s", flush=True)
             _write_state("STOPPED_IDLE_TIMEOUT", jobs_completed=jobs_completed, idle_sec=round(idle, 1))
             break
@@ -909,9 +930,40 @@ def main() -> int:
             _write_state("STOPPED", jobs_completed=jobs_completed, idle_sec=0.0)
             break
 
+        if job.get("idle_timeout_sec") is not None:
+            idle_timeout_sec = max(300, min(int(args.hard_limit), int(job["idle_timeout_sec"])))
+
         _write_state("BUSY", current_job=job_id, jobs_completed=jobs_completed, idle_sec=0.0)
         try:
             if mode == "render":
+                swap_path = resolve_requested_model_path(job, model_path)
+                if swap_path is not None:
+                    if not swap_path.exists():
+                        raise FileNotFoundError(f"Model checkpoint tidak ditemukan: {swap_path}")
+                    _write_state(
+                        "SWAPPING_MODEL",
+                        current_job=job_id,
+                        target_model=swap_path.name,
+                        jobs_completed=jobs_completed,
+                        idle_sec=0.0,
+                    )
+                    import torch
+
+                    t_sw0 = time.monotonic()
+                    st_dict = load_file(str(swap_path), device="cpu")
+                    ckpt_info = infer_v2.load_t3_checkpoint_checked(model.t3, st_dict, swap_path.name)
+                    model.t3.eval()
+                    del st_dict
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                    model_path = swap_path
+                    model_identity = f"{model_path.name}:{model_path.stat().st_size}"
+                    print(
+                        f"MODEL_SWAPPED model={model_identity} keys={ckpt_info['keys_loaded']} "
+                        f"sec={time.monotonic() - t_sw0:.2f}",
+                        flush=True,
+                    )
+                    _write_state("BUSY", current_job=job_id, jobs_completed=jobs_completed, idle_sec=0.0)
                 rep = process_render_job(
                     job=job,
                     model=model,

@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const markE = (s) => esc(s).replace(/([^\s,.!?;:]*[éÉ][^\s,.!?;:]*)/g, "<mark>$1</mark>");
 const fmtSec = (s) => (s == null ? "-" : s >= 60 ? `${Math.floor(s / 60)}m ${Math.round(s % 60)}d` : `${Math.round(s)}d`);
 
-const S = { init: null, lex: null, lexKind: "word", lexRows: [], pollTimer: null, lastJobStatus: null, lastColabPollAt: 0, previewTimer: null };
+const S = { init: null, lex: null, lexKind: "word", lexRows: [], pollTimer: null, session: null, sessionTimer: null, lastJobStatus: null, lastColabPollAt: 0, previewTimer: null };
 const DRAFT_KEY = "bengvoice.draft.v1";
 
 function renderNormTokens(chunk) {
@@ -135,6 +135,8 @@ function params() {
     q_boost: getSlider("q_boost"),
     e_boost: getSlider("e_boost"),
     max_render_min: parseFloat($("#maxMin").value) || 45,
+    keep_warm: $("#keepWarm") ? $("#keepWarm").checked : true,
+    idle_timeout_min: parseInt($("#idleMin")?.value || "15", 10) || 15,
   };
 }
 function saveDraft() {
@@ -206,6 +208,8 @@ async function init() {
     $("#script").value = d.text || "";
     $("#basename").value = d.basename || "narasi";
     $("#maxMin").value = d.max_render_min || 45;
+    if ($("#keepWarm") && d.keep_warm !== undefined) $("#keepWarm").checked = Boolean(d.keep_warm);
+    if ($("#idleMin") && d.idle_timeout_min != null) $("#idleMin").value = String(d.idle_timeout_min);
   }
   applyPreset(ps.value, d && d.preset === ps.value ? d : null);
   syncSimpleButtons();
@@ -213,6 +217,9 @@ async function init() {
 
   ps.addEventListener("change", () => { applyPreset(ps.value); syncSimpleButtons(); saveDraft(); scheduleAutoPreview(); });
   ["#model", "#ref", "#mastering", "#basename", "#maxMin"].forEach((s) => $(s).addEventListener("change", () => { markChanged(); saveDraft(); scheduleAutoPreview(); }));
+  if ($("#keepWarm")) $("#keepWarm").addEventListener("change", saveDraft);
+  if ($("#idleMin")) $("#idleMin").addEventListener("change", saveDraft);
+  if ($("#btnStopSession")) $("#btnStopSession").onclick = stopWarmSession;
   $("#script").addEventListener("input", () => { updateCharCount(); saveDraft(); scheduleAutoPreview(); });
   $("#btnResetPreset").onclick = () => { applyPreset(ps.value); syncSimpleButtons(); saveDraft(); toast("Nilai dikembalikan ke preset"); };
   $("#btnSavePreset").onclick = savePreset;
@@ -237,6 +244,7 @@ async function init() {
   $("#lexTest").addEventListener("keydown", (e) => { if (e.key === "Enter") lexTest(); });
 
   refreshColab();
+  pollSession();
   pollJob(true);
 }
 
@@ -377,31 +385,101 @@ async function savePreset() {
 async function startRender(dry, forceFull = false) {
   const p = { ...params(), force_full: Boolean(forceFull) };
   if (!p.text.trim()) return toast("Naskah masih kosong", true);
+  const warmReady = Boolean(S.session?.active && S.session?.worker_ready);
   if (!dry) {
     const pv = await doPreview(false);
     const audit = pv?.audit;
     if (audit?.status === "red") {
       const msg = (audit.blockers || []).map((b) => "• " + b.message).join("\n");
-      if (!confirm(`⚠️ PRA-AUDIT MERAH! Naskah masih punya masalah kritis:\n\n${msg}\n\nSangat disarankan perbaiki dulu (0 CCU). Tetap paksa nyalakan Colab T4?`)) return;
-    } else if (!confirm(`${forceFull ? "Render SEMUA chunk (abaikan cache)" : "Render sekarang"} dengan Colab T4?\n\nCCU terpakai. Colab otomatis dimatikan di akhir.`)) {
-      return;
+      if (!confirm(`⚠️ PRA-AUDIT MERAH! Naskah masih punya masalah kritis:\n\n${msg}\n\nSangat disarankan perbaiki dulu (0 CCU). Tetap paksa lanjut render?`)) return;
+    } else if (!warmReady) {
+      const msg = p.keep_warm
+        ? `${forceFull ? "Render SEMUA chunk (abaikan cache)" : "Nyalakan sesi Colab T4 hangat"} (1× OAuth, tetap aktif untuk revisi cepat; auto-mati ${p.idle_timeout_min}m idle / maks 60m)?\n\nCCU terpakai selama sesi aktif.`
+        : `${forceFull ? "Render SEMUA chunk (abaikan cache)" : "Render sekarang"} dengan Colab T4?\n\nCCU terpakai. Colab otomatis dimatikan di akhir.`;
+      if (!confirm(msg)) return;
     }
   }
   try {
     await api("/api/render", { params: p, dry_run: dry });
-    toast(dry ? "Uji kering dimulai" : (forceFull ? "Render penuh dimulai" : "Render dimulai — Colab dinyalakan"));
+    const startMsg = dry
+      ? "Uji kering dimulai"
+      : warmReady
+        ? "Revisi cepat dikirim ke sesi Colab hangat"
+        : (forceFull ? "Render penuh dimulai" : "Render dimulai — Colab dinyalakan");
+    toast(startMsg);
     $("#results").classList.add("hidden");
-    if (!dry) refreshColab(true);
+    if (!dry) {
+      refreshColab(true);
+      pollSession();
+    }
     pollJob(true);
   } catch (e) { toast(e.message, true); }
 }
-async function rerenderSingleChunk(slotId) {
+async function rerenderSingleChunk(slotId, defaultSeed = 1500) {
   if (!slotId) return;
   try {
-    await api("/api/chunk/rerender", { slot_id: slotId, start_render: true, params: params(), dry_run: false });
+    await api("/api/chunk/rerender", {
+      slot_id: slotId,
+      default_seed: Number(defaultSeed) || 1500,
+      start_render: true,
+      params: params(),
+      dry_run: false,
+    });
     toast("Render ulang chunk dipilih dimulai");
+    pollSession();
     pollJob(true);
   } catch (e) { toast(e.message, true); }
+}
+async function pollSession() {
+  clearTimeout(S.sessionTimer);
+  let active = false;
+  try {
+    const s = await api("/api/session/status");
+    S.session = s;
+    active = Boolean(s.active);
+    const bar = $("#warmBar");
+    const txt = $("#warmStatusText");
+    const btnStop = $("#btnStopSession");
+    const btnRender = $("#btnRender");
+    if (bar && txt && btnStop) {
+      if (s.active) {
+        bar.classList.remove("hidden");
+        bar.classList.add("active");
+        btnStop.classList.remove("hidden");
+        const stateTxt = s.job_busy ? "Sedang render…" : "Siap revisi cepat";
+        txt.textContent = `🟢 Sesi hangat aktif (${stateTxt}) · model ${s.model_key || "-"} · ${s.jobs_completed || 0} job · ${s.cached_chunks_count || 0} chunk ter-cache · auto-mati idle ${fmtSec(s.idle_remaining_sec)} · batas sesi ${fmtSec(s.session_remaining_sec)}`;
+      } else {
+        bar.classList.add("hidden");
+        bar.classList.remove("active");
+        btnStop.classList.add("hidden");
+        txt.textContent = "";
+      }
+    }
+    if (btnRender) {
+      btnRender.textContent = s.active && s.worker_ready ? "▶ Render Cepat (Sesi Hangat)" : "▶ Render";
+    }
+  } catch (_) {
+    /* abaikan error polling sementara */
+  }
+  S.sessionTimer = setTimeout(pollSession, active ? 3000 : 15000);
+}
+async function stopWarmSession() {
+  if (!confirm("Akhiri sesi hangat dan matikan Colab sekarang (verifikasi 0.00/hr)?")) return;
+  const barBtn = $("#btnStopSession");
+  const inlineBtn = $("#btnStopSessionInline");
+  if (barBtn) barBtn.disabled = true;
+  if (inlineBtn) inlineBtn.disabled = true;
+  try {
+    const r = await api("/api/session/stop", {});
+    toast(r.verified ? "Sesi diakhiri — Colab mati terverifikasi (0.00/hr)" : "Belum terverifikasi mati, cek lagi!", !r.verified);
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    if (barBtn) barBtn.disabled = false;
+    if (inlineBtn) inlineBtn.disabled = false;
+  }
+  pollSession();
+  refreshColab();
 }
 async function cancelJob() {
   if (!confirm("Batalkan job? Colab tetap akan dimatikan.")) return;
@@ -426,6 +504,8 @@ async function pollJob(immediate = false) {
   }
   if (S.lastJobStatus && ACTIVE.includes(S.lastJobStatus) && !active) {
     refreshColab();
+    pollSession();
+    doPreview(true);
     toast(job.status === "done" ? "Selesai! Hasil siap didengar." : `Job ${job.status}: ${job.error || ""}`, job.status !== "done");
   }
   S.lastJobStatus = job.status;
@@ -488,6 +568,8 @@ function renderResults(job) {
   if (r.total_duration_sec != null) {
     const retriesTxt = r.total_attempts_paid != null ? `${r.total_retries_paid ?? r.total_retries} (${r.total_attempts_paid} percobaan)` : `${r.total_retries}`;
     kv.push(["Durasi", fmtSec(r.total_duration_sec)], ["Tempo", `${r.overall_wpm} WPM`], ["Rentang nada", `${r.range_semitone} st`], ["Akurasi kata (chunk)", r.mean_chunk_word_similarity], ["Retry / flag", `${retriesTxt} / ${r.total_hallucination_flags}`]);
+    if (r.cache_hits != null || r.cache_misses != null) kv.push(["Cache", `${r.cache_hits ?? 0} hit · ${r.cache_misses ?? 0} baru`]);
+    if (r.elapsed_sec != null) kv.push(["Waktu GPU VM", fmtSec(r.elapsed_sec)]);
     if (r.needs_review_count) kv.push(["Perlu cek telinga", `${r.needs_review_count} chunk`]);
   }
   if (ms.profile) {
@@ -496,6 +578,9 @@ function renderResults(job) {
   if (job.ccu_used != null) kv.push(["CCU terpakai", job.ccu_used], ["Saldo akhir", job.ccu_after]);
   if (job.metrics?.wall_sec) kv.push(["Total waktu", fmtSec(job.metrics.wall_sec)]);
   if (kv.length) html += `<div class="kv">${kv.map(([k, v]) => `<div>${esc(k)}<b>${esc(v)}</b></div>`).join("")}</div>`;
+  if (job.session_kept_alive) {
+    html += `<div class="warm-bar active"><span>🟢 Sesi Colab hangat tetap aktif — edit naskah atau klik <b>↻ Ulang chunk</b> untuk revisi cepat tanpa OAuth ulang.</span><button type="button" class="btn danger small" id="btnStopSessionInline">⏹ Selesai? Matikan Colab Sekarang</button></div>`;
+  }
   if (sd.checked_at) {
     html += sd.verified
       ? `<p class="ok-text">✔ Colab mati terverifikasi: No active sessions · Usage rate 0.00/hr${sd.balance != null ? ` · saldo ${sd.balance} CCU` : ""}</p>`
@@ -505,13 +590,16 @@ function renderResults(job) {
   if (chunkRows.length) {
     html += `<details open><summary>Daftar per chunk (${chunkRows.length} chunk · cek hasil ASR &amp; render ulang satuan)</summary><table class="lex"><tr><th>#</th><th>Teks chunk</th><th>Terdengar (ASR)</th><th>Skor</th><th>Aksi</th></tr>${chunkRows.map((c) => {
       const warn = c.needs_review || (c.word != null && c.word < 0.95);
-      return `<tr class="${warn ? "row-warn" : ""}"><td>${c.s}.${c.c}${warn ? ' <span class="tag warn-tag">cek</span>' : ""}</td><td>${markE(c.tts)}</td><td>${esc(c.asr)}</td><td>${c.word ?? "-"}</td><td><button class="btn small" data-rerender-slot="${esc(c.slot_id || "")}">↻ Ulang chunk</button></td></tr>`;
+      const cacheTag = c.from_cache ? ' <span class="tag ok-tag cache-hit-tag">cache</span>' : "";
+      return `<tr class="${warn ? "row-warn" : ""}"><td>${c.s}.${c.c}${cacheTag}${warn ? ' <span class="tag warn-tag">cek</span>' : ""}</td><td>${markE(c.tts)}</td><td>${esc(c.asr)}</td><td>${c.word ?? "-"}</td><td><button class="btn small" data-rerender-slot="${esc(c.slot_id || "")}" data-rerender-seed="${esc(c.chunk_seed ?? 1500)}">↻ Ulang chunk</button></td></tr>`;
     }).join("")}</table></details>`;
   }
   box.innerHTML = html;
   box.classList.toggle("hidden", !html);
+  const inlineStop = $("#btnStopSessionInline", box);
+  if (inlineStop) inlineStop.onclick = stopWarmSession;
   $$("[data-rerender-slot]", box).forEach((btn) => {
-    btn.onclick = () => rerenderSingleChunk(btn.dataset.rerenderSlot);
+    btn.onclick = () => rerenderSingleChunk(btn.dataset.rerenderSlot, btn.dataset.rerenderSeed);
   });
 }
 

@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">🎙️ <b>beng-voice</b> <span class="muted">Studio Narasi v3.1</span></div>
+  <div class="brand">🎙️ <b>beng-voice</b> <span class="muted">Studio Narasi</span></div>
   <div class="colab-pill" id="colabPill" title="Status Colab">Colab: cek…</div>
   <button class="btn ghost small" id="btnColabRefresh" title="Cek ulang colab sessions + usage">↻</button>
   <button class="btn danger small" id="btnColabStop" title="colab stop --all + verifikasi">Darurat: Matikan Colab</button>
@@ -90,6 +90,18 @@
       <span class="muted small" id="cacheBadge"></span>
       <label class="inline">Batas render <input id="maxMin" type="number" min="10" max="60" value="45" style="width:4.5em"> menit</label>
       <button class="btn danger hidden" id="btnCancel">Batalkan</button>
+    </div>
+    <div class="row warm-controls">
+      <label class="inline"><input type="checkbox" id="keepWarm" checked> Jaga sesi Colab tetap aktif (revisi cepat)</label>
+      <select id="idleMin" title="Otomatis matikan Colab jika tidak ada aktivitas">
+        <option value="15" selected>Auto-mati 15m idle</option>
+        <option value="30">Auto-mati 30m idle</option>
+        <option value="60">Auto-mati 60m idle</option>
+      </select>
+    </div>
+    <div id="warmBar" class="warm-bar hidden">
+      <span id="warmStatusText"></span>
+      <button type="button" class="btn danger small hidden" id="btnStopSession">⏹ Akhiri Sesi &amp; Matikan Colab</button>
     </div>
 
     <div id="oauthBox" class="oauth hidden">

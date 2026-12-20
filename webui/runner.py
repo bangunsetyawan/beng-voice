@@ -75,6 +75,7 @@ def build_worker_wait_script(
         f"jid = {json.dumps(job_id)}\n"
         "d = Path(f'/content/worker_queue/done/{jid}.json')\n"
         "f = Path(f'/content/worker_queue/failed/{jid}.json')\n"
+        "sf = Path('/content/worker_state.json')\n"
         "t0 = time.monotonic()\n"
         f"deadline = t0 + {float(wait_slice_sec):.2f}\n"
         "stat = 'PENDING'\n"
@@ -88,6 +89,13 @@ def build_worker_wait_script(
         "    if time.monotonic() >= deadline:\n"
         "        break\n"
         f"    time.sleep({float(poll_sec):.3f})\n"
+        "wstate = '{}'\n"
+        "try:\n"
+        "    if sf.exists():\n"
+        "        wstate = json.dumps(json.loads(sf.read_text(encoding='utf-8')), separators=(',', ':'))\n"
+        "except Exception:\n"
+        "    wstate = '{}'\n"
+        "print('WSTATE=' + wstate, flush=True)\n"
         "print('VM_WAIT_SEC=' + f'{time.monotonic() - t0:.3f}', flush=True)\n"
         "print('JOBSTAT=' + stat, flush=True)\n"
     )
@@ -115,6 +123,7 @@ def build_worker_submit_wait_script(
         "tmp.replace(dst)\n"
         "d = Path(f'/content/worker_queue/done/{jid}.json')\n"
         "f = Path(f'/content/worker_queue/failed/{jid}.json')\n"
+        "sf = Path('/content/worker_state.json')\n"
         "t0 = time.monotonic()\n"
         f"deadline = t0 + {float(wait_slice_sec):.2f}\n"
         "stat = 'PENDING'\n"
@@ -128,6 +137,13 @@ def build_worker_submit_wait_script(
         "    if time.monotonic() >= deadline:\n"
         "        break\n"
         f"    time.sleep({float(poll_sec):.3f})\n"
+        "wstate = '{}'\n"
+        "try:\n"
+        "    if sf.exists():\n"
+        "        wstate = json.dumps(json.loads(sf.read_text(encoding='utf-8')), separators=(',', ':'))\n"
+        "except Exception:\n"
+        "    wstate = '{}'\n"
+        "print('WSTATE=' + wstate, flush=True)\n"
         "print('VM_WAIT_SEC=' + f'{time.monotonic() - t0:.3f}', flush=True)\n"
         "print('JOBSTAT=' + stat, flush=True)\n"
     )
@@ -165,9 +181,9 @@ STEPS = [
     ("nyalakan_colab", "Nyalakan Colab T4"),
     ("unggah", "Unggah paket ke VM"),
     ("mount_drive", "Mount Google Drive"),
-    ("render", "Render suara v3.1"),
+    ("render", "Render suara"),
     ("unduh", "Unduh hasil"),
-    ("matikan_colab", "Matikan Colab (0.00/hr)"),
+    ("matikan_colab", "Sesi Colab / Matikan"),
     ("mastering", "Mastering lokal FFmpeg"),
 ]
 
@@ -501,7 +517,7 @@ def write_job_lexicons(dst_dir: Path, q_boost: float, e_boost: float) -> Path:
 _preview_lock = threading.Lock()
 
 
-def preview(params: dict) -> dict:
+def preview(params: dict, warm_session: WarmSessionManager | None = None) -> dict:
     """Pecah naskah persis seperti infer_v2.py (0 CCU) untuk dicek sebelum render."""
     text = params.get("text") or ""
     if len(text) > MAX_TEXT_CHARS:
@@ -509,7 +525,10 @@ def preview(params: dict) -> dict:
     name, eff, presets_cfg = effective_preset(params)
     q_boost, e_boost = effective_boosts(params)
     model_key = params.get("model") or DEFAULT_MODEL
-    model_identity = MODELS.get(model_key, model_key)
+    if warm_session is not None and warm_session.active and model_key in warm_session.model_identities:
+        model_identity = warm_session.model_identities[model_key]
+    else:
+        model_identity = MODELS.get(model_key, model_key)
     sections = split_sections(text)
     rows: list[dict] = []
     total_pause = 0.0
@@ -548,9 +567,9 @@ def preview(params: dict) -> dict:
                     is_final_global_chunk=(last_sec and last_chunk),
                     q_boost=q_boost,
                     e_boost=e_boost,
-                    exag_used=round(exag, 3),
+                    exag_used=exag,
                 )
-                is_cached = cache_store.has(cache_key)
+                is_cached = (warm_session.is_key_cached(cache_key) if warm_session is not None else False) or cache_store.has(cache_key)
                 if is_cached:
                     cached_count += 1
                 total_pause += pause
@@ -633,15 +652,28 @@ class Cancelled(Exception):
 
 
 class Job:
-    def __init__(self, params: dict, dry_run: bool):
+    def __init__(self, params: dict, dry_run: bool, warm_session: WarmSessionManager | None = None):
         stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
         self.basename = slugify(params.get("basename") or "narasi")
         self.id = f"{stamp}_{self.basename}"
         self.params = params
         self.dry_run = dry_run
+        self.warm_session = warm_session
+        self.keep_warm = bool(params.get("keep_warm", True))
+        raw_idle_min = params.get("idle_timeout_min")
+        if raw_idle_min is not None and str(raw_idle_min).strip() != "":
+            self.idle_timeout_sec = max(300, min(HARD_SESSION_LIMIT_SEC, int(float(raw_idle_min)) * 60))
+        else:
+            self.idle_timeout_sec = warm_session.idle_timeout_sec if warm_session is not None else IDLE_TIMEOUT_SEC
+        self.session_kept_alive = False
+        self.reused_warm_session = False
+        self._sections_for_job: list[str] = []
+        self._presets_cfg_for_job: dict[str, Any] = {}
+        self._model_key_for_job: str = DEFAULT_MODEL
         self.dir = JOBS_DIR / self.id
         self.out_dir = OUT_DIR / self.id
-        self.session = f"bvui{stamp[-6:]}"
+        self._fresh_session = f"bvui{stamp[-6:]}"
+        self.session = self._fresh_session
         self.status = "queued"
         self.steps = {k: "pending" for k, _ in STEPS}
         self.step_notes: dict[str, str] = {}
@@ -712,6 +744,9 @@ class Job:
             "finished_at": self.finished_at,
             "elapsed_sec": round(time.time() - self.t0, 1) if not self.finished_at else self.metrics.get("wall_sec"),
             "total_chunks": self.total_chunks,
+            "keep_warm": self.keep_warm,
+            "session_kept_alive": self.session_kept_alive,
+            "reused_warm_session": self.reused_warm_session,
             "params": self.params,
             "logs": logs,
         }
@@ -761,12 +796,25 @@ class Job:
             self.error = str(exc)
             self.log(f"GAGAL: {exc}\n{traceback.format_exc()[-1500:]}")
         finally:
+            if self.warm_session is not None and self.warm_session.job_busy:
+                self.warm_session.mark_busy(False)
             for k, _ in STEPS:
                 if self.steps[k] in ("running", "waiting"):
                     self.steps[k] = "failed" if self.status == "failed" else "skipped"
-            if self.colab_touched and not self.shutdown:
-                # Jaring pengaman: apa pun yang terjadi, Colab wajib mati.
-                self._shutdown_colab()
+            if self.colab_touched and not self.shutdown and not self.session_kept_alive:
+                # Jaring pengaman: bila tidak sengaja dijaga hangat / batal / gagal, Colab wajib mati.
+                if self.warm_session is not None:
+                    self.set_step("matikan_colab", "running")
+                    self.shutdown = self.warm_session.stop(reason="job_cancelled_or_failed", force_colab_stop=True)
+                    self.ccu_after = self.shutdown.get("balance")
+                    ok = self.shutdown.get("verified")
+                    self.set_step(
+                        "matikan_colab",
+                        "done" if ok else "failed",
+                        f"No active sessions | 0.00/hr | saldo {self.ccu_after}" if ok else "BELUM terverifikasi!",
+                    )
+                else:
+                    self._shutdown_colab()
             self.metrics["wall_sec"] = round(time.time() - self.t0, 1)
             self.finished_at = now_iso()
             self.log(f"JOB {self.status.upper()} dalam {self.metrics['wall_sec']}s")
@@ -790,7 +838,10 @@ class Job:
 
         name, eff, presets_cfg = effective_preset(p)
         q_boost, e_boost = effective_boosts(p)
-        pv = preview(p)
+        self._sections_for_job = sections
+        self._presets_cfg_for_job = presets_cfg
+        self._model_key_for_job = model_key
+        pv = preview(p, warm_session=self.warm_session)
         self.total_chunks = len(pv["chunks"])
 
         bundle_dir = self.dir / "bundle"
@@ -884,7 +935,357 @@ class Job:
                       "No active sessions | 0.00/hr" if self.shutdown["verified"] else "cek manual!")
 
     # -- render sungguhan
+    def _ingest_report_metrics(self, report_path: Path) -> list[str]:
+        rendered_keys: list[str] = []
+        try:
+            rep = load_json(report_path)
+            self.metrics["render"] = {
+                k: rep.get(k)
+                for k in (
+                    "total_duration_sec", "total_words", "overall_wpm", "mean_chunk_word_similarity",
+                    "mean_chunk_char_similarity", "mean_section_word_similarity", "mean_section_char_similarity",
+                    "total_retries", "total_retries_paid", "total_attempts_paid",
+                    "total_hallucination_flags", "needs_review_count", "elapsed_sec", "rubberband_used",
+                    "cache_hits", "cache_misses", "full_audio_eval_skipped", "timing_breakdown_sec",
+                )
+            }
+            if self.metrics["render"].get("elapsed_sec") is None:
+                tb = rep.get("timing_breakdown_sec") or {}
+                if tb.get("total_job_sec") is not None:
+                    self.metrics["render"]["elapsed_sec"] = tb["total_job_sec"]
+            self.metrics["render"]["range_semitone"] = (rep.get("overall_pitch") or {}).get("range_semitone")
+            self.metrics["render"]["p50_hz"] = (rep.get("overall_pitch") or {}).get("p50_hz")
+            low = []
+            all_chunks = []
+            for s in rep.get("sections", []):
+                for c in s.get("chunks", []):
+                    ck = c.get("cache_key")
+                    if ck:
+                        rendered_keys.append(str(ck))
+                    row = {
+                        "s": s["section"],
+                        "c": c["chunk_index"],
+                        "tts": c["tts_text"],
+                        "asr": c.get("asr_text", ""),
+                        "word": c.get("word_similarity"),
+                        "char": c.get("char_similarity"),
+                        "wpm": c.get("wpm"),
+                        "needs_review": bool(c.get("needs_review")),
+                        "slot_id": c.get("slot_id") or cc.chunk_slot_id(c["tts_text"], c.get("punct_type", "period"), c.get("style_override")),
+                        "chunk_seed": c.get("chunk_seed_base"),
+                        "cache_key": ck,
+                        "from_cache": bool(c.get("from_cache", False)),
+                        "flags": c.get("hallucination_flags") or [],
+                        "tempo_warnings": c.get("tempo_warnings") or [],
+                    }
+                    all_chunks.append(row)
+                    if row["needs_review"] or (row["word"] is not None and row["word"] < 0.95):
+                        low.append(row)
+            self.metrics["low_chunks"] = low
+            self.metrics["all_chunks"] = all_chunks
+        except Exception as exc:  # noqa: BLE001
+            self.log(f"Laporan tidak terbaca: {exc}")
+        return rendered_keys
+
     def _real_body(self) -> None:
+        if self.warm_session is not None and (self.keep_warm or self.warm_session.active):
+            self._real_body_warm()
+        else:
+            self._real_body_oneshot()
+
+    def _real_body_warm(self) -> None:
+        ws = self.warm_session
+        assert ws is not None
+        reused = False
+        model_identity = ws.model_identity or ""
+
+        # 1) Coba pakai ulang sesi hangat aktif tanpa startup / OAuth ulang
+        if ws.active and ws.worker_ready and ws.session:
+            self.session = ws.session
+            self.colab_touched = True
+            self.ccu_before = ws.ccu_before
+            try:
+                cout = self.exec_file(REMOTE_DIR / "check_worker.py", timeout=30, retries=2, quiet=True)
+                m = re.search(r"BVWORKER=(\{.*\})", cout)
+                if m:
+                    info = json.loads(m.group(1))
+                    st_name = str((info.get("state") or {}).get("status") or "")
+                    if info.get("alive") and st_name not in ("STOPPED", "STOPPED_IDLE_TIMEOUT", "STOPPED_HARD_LIMIT", "FAILED"):
+                        reused = True
+                        self.reused_warm_session = True
+                        model_identity = str((info.get("state") or {}).get("model_identity") or model_identity)
+                        ws.set_idle_timeout(self.idle_timeout_sec)
+                        self.set_step("nyalakan_colab", "done", f"Sesi hangat aktif ({self.session})")
+                        self.set_step("unggah", "done", "Pakai paket di VM (0 dtk)")
+                        self.set_step("mount_drive", "done", "Drive sudah ter-mount (0 OAuth)")
+                        self.log(f"Memakai ulang sesi hangat {self.session} (0 OAuth, tanpa cold-start)")
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"Cek sesi hangat gagal ({exc}); menyambung ulang sesi baru...")
+
+            if not reused:
+                self.log("Sesi hangat sudah tidak aktif; mematikan sisa VM lalu memulai sesi baru...")
+                ws.stop(reason="stale_reconnect", force_colab_stop=True)
+                self.session = self._fresh_session
+                self.colab_touched = False
+
+        # 2) Cold-boot worker persisten bila belum ada sesi hangat yang sehat
+        if not reused:
+            st = colab_status()
+            self.ccu_before = st["balance"]
+            self.log(f"Saldo awal: {st['balance']} CCU | sesi kosong={st['no_sessions']} | rate0={st['rate_zero']}")
+            if not st["ok"]:
+                raise RuntimeError("colab-cli tidak merespons (cek login colab).")
+            if not st["no_sessions"]:
+                raise RuntimeError("Masih ada sesi Colab aktif. Matikan dulu lewat tombol 'Darurat: Matikan Colab'.")
+
+            self.set_step("nyalakan_colab", "running")
+            self.colab_touched = True
+            self.colab(["new", "-s", self.session, "--gpu", "T4"], timeout=420, retries=2)
+            gpu_out = self.exec_file(REMOTE_DIR / "gpu_check.py", timeout=60)
+            m = re.search(r"GPU=(.+)", gpu_out)
+            gpu = m.group(1).strip() if m else "?"
+            if "T4" not in gpu:
+                raise RuntimeError(f"GPU bukan T4: {gpu}")
+            self.set_step("nyalakan_colab", "done", gpu)
+
+            self.set_step("mount_drive", "running", "memulai mount Drive (paralel unggah)...")
+            mount_err: list[BaseException] = []
+
+            def _mount_worker() -> None:
+                try:
+                    self._drivemount()
+                except BaseException as exc:  # noqa: BLE001
+                    mount_err.append(exc)
+
+            mount_thread = threading.Thread(target=_mount_worker, name=f"mount-{self.id}", daemon=True)
+            mount_thread.start()
+
+            self.set_step("unggah", "running")
+            self.colab(["upload", "-s", self.session, str(self.bundle_zip), REMOTE_BUNDLE], timeout=300, retries=3)
+            out = self.exec_file(REMOTE_DIR / "extract_bundle.py", timeout=60)
+            if "BUNDLE_OK" not in out:
+                raise RuntimeError("Ekstrak paket di VM gagal")
+            self.set_step("unggah", "done", f"{self.bundle_zip.stat().st_size // 1024} KB (paralel saat OAuth)")
+
+            mount_thread.join()
+            if mount_err:
+                raise mount_err[0]
+            verify_script = self.dir / "verify_model.py"
+            verify_script.write_text(
+                (REMOTE_DIR / "verify_model.py").read_text(encoding="utf-8").replace("__MODEL_PATH__", json.dumps(self.render_info["model"])),
+                encoding="utf-8",
+            )
+            vout = self.exec_file(verify_script, timeout=60)
+            m = re.search(r"MODEL_OK size=(\d+)", vout)
+            if not m:
+                raise RuntimeError(f"Model tidak terbaca di Drive: {vout[-300:]}")
+            model_bytes = int(m.group(1))
+            model_identity = f"{Path(self.render_info['model']).name}:{model_bytes}"
+            self.set_step("mount_drive", "done", f"model {model_bytes / 1e9:.2f} GB terbaca (tidak diunduh)")
+
+            # Luncurkan bootstrap venv312 (Jalur A) + colab_worker.py
+            self.set_step("render", "running", "Menyalakan worker persisten (venv312 + model)...")
+            launch_py = self.dir / "launch_worker.py"
+            launch_tpl = (REMOTE_DIR / "launch_worker.py").read_text(encoding="utf-8")
+            launch_py.write_text(
+                launch_tpl
+                .replace("__MODEL_PATH__", json.dumps(self.render_info["model"]))
+                .replace("__IDLE_TIMEOUT__", str(self.idle_timeout_sec))
+                .replace("__HARD_LIMIT__", str(max(600, HARD_SESSION_LIMIT_SEC - 60))),
+                encoding="utf-8",
+            )
+            lout = self.exec_file(launch_py, timeout=60)
+            if "LAUNCHED_WORKER_PID=" not in lout:
+                raise RuntimeError(f"Gagal meluncurkan worker persisten: {lout[-300:]}")
+
+            boot_t0 = time.time()
+            boot_deadline = boot_t0 + 720
+            boot_fails = 0
+            while True:
+                for _ in range(8):
+                    self.check_cancel()
+                    time.sleep(0.5)
+                try:
+                    cout = self.exec_file(REMOTE_DIR / "check_worker.py", timeout=30, retries=3, quiet=True)
+                    boot_fails = 0
+                except RuntimeError as exc:
+                    boot_fails += 1
+                    self.log(f"Cek startup worker gagal ({boot_fails}x): {exc}")
+                    if boot_fails >= 4:
+                        raise
+                    continue
+                m = re.search(r"BVWORKER=(\{.*\})", cout)
+                if not m:
+                    continue
+                info = json.loads(m.group(1))
+                wstate = info.get("state") or {}
+                st_name = str(wstate.get("status") or "")
+                tail = info.get("tail") or []
+                self.render_info["remote_tail"] = tail[-25:]
+                if st_name == "INSTALLING_VENV":
+                    self.set_step("render", "running", "Instal venv312 & paket (Jalur A, ~80 dtk)...")
+                elif st_name == "LOADING_MODELS":
+                    self.set_step("render", "running", "Muat Chatterbox + model + Whisper ke GPU...")
+                elif st_name == "READY":
+                    model_identity = str(wstate.get("model_identity") or model_identity)
+                    self.log(f"Worker siap ({model_identity}) dalam {time.time() - boot_t0:.1f}s")
+                    break
+                elif st_name == "FAILED":
+                    raise RuntimeError("Worker gagal startup:\n" + str(wstate.get("error") or "\n".join(tail[-15:])))
+                if not info.get("alive") and (time.time() - boot_t0) > 15:
+                    raise RuntimeError("Worker berhenti saat startup:\n" + "\n".join(tail[-15:]))
+                if time.time() > boot_deadline:
+                    raise RuntimeError("Startup worker melebihi batas 12 menit; dihentikan demi hemat CCU.")
+
+            ws.register_ready(
+                session=self.session,
+                model_key=self._model_key_for_job,
+                model_identity=model_identity,
+                ccu_before=self.ccu_before,
+                idle_timeout_sec=self.idle_timeout_sec,
+            )
+
+        # 3) Kirim job render & tunggu dengan in-VM polling cepat (0.15s / slice 12s)
+        ws.mark_busy(True)
+        presets_cfg = dict(self._presets_cfg_for_job)
+        presets_cfg["presets"] = dict(presets_cfg.get("presets") or {})
+        preset_name = str(self.render_info["preset"])
+        presets_cfg["presets"][preset_name] = self.render_info["effective_preset"]
+        lex_cfg = load_json(LEXICON_PATH)
+        lex_cfg.setdefault("punctuation_rules", {})
+        lex_cfg["punctuation_rules"]["exaggeration_boost_question"] = self.render_info["q_boost"]
+        lex_cfg["punctuation_rules"]["exaggeration_boost_exclamation"] = self.render_info["e_boost"]
+        etaling_cfg = load_json(ETALING_PATH)
+        manifest_seeds = cc.ChunkCacheStore(CHUNK_CACHE_DIR).load_manifest().get("seeds", {})
+        force_full = bool(self.params.get("force_full", False))
+
+        worker_job = {
+            "job_id": self.id,
+            "mode": "render",
+            "job_name": self.basename,
+            "output_basename": self.basename,
+            "model_path": self.render_info["model"],
+            "preset": preset_name,
+            "presets_cfg": presets_cfg,
+            "lexicon_cfg": lex_cfg,
+            "etaling_cfg": etaling_cfg,
+            "sections": self._sections_for_job,
+            "q_boost": self.render_info["q_boost"],
+            "e_boost": self.render_info["e_boost"],
+            "partial": not force_full,
+            "force_full": force_full,
+            "manifest_seeds": manifest_seeds,
+            "idle_timeout_sec": self.idle_timeout_sec,
+            "copy_to_drive": False,
+        }
+
+        submit_py = self.dir / "submit_wait.py"
+        wait_py = self.dir / "wait_slice.py"
+        submit_py.write_text(
+            build_worker_submit_wait_script(self.id, worker_job, wait_slice_sec=12.0, poll_sec=WORKER_POLL_INTERVAL_SEC),
+            encoding="utf-8",
+        )
+        wait_py.write_text(
+            build_worker_wait_script(self.id, wait_slice_sec=12.0, poll_sec=WORKER_POLL_INTERVAL_SEC),
+            encoding="utf-8",
+        )
+
+        self.set_step("render", "running", "Mengirim job ke worker hangat..." if reused else "Mulai render di worker...")
+        max_min = float(self.params.get("max_render_min") or 45)
+        deadline = time.time() + max_min * 60
+        first_slice = True
+        poll_fails = 0
+        done_meta: dict[str, Any] = {}
+        while True:
+            self.check_cancel()
+            try:
+                out = self.exec_file(submit_py if first_slice else wait_py, timeout=60, retries=2 if first_slice else 3, quiet=True)
+                first_slice = False
+                poll_fails = 0
+            except RuntimeError as exc:
+                poll_fails += 1
+                self.log(f"Polling worker gagal ({poll_fails}x): {exc}")
+                if poll_fails >= 4:
+                    raise
+                time.sleep(1.5)
+                continue
+
+            ws.touch_activity()
+            wm = re.search(r"^WSTATE=(\{.+\})$", out, flags=re.MULTILINE)
+            if wm:
+                try:
+                    wstate = json.loads(wm.group(1))
+                    if wstate.get("status") == "SWAPPING_MODEL":
+                        self.set_step("render", "running", f"Tukar model T3 → {wstate.get('target_model', '')}...")
+                    elif wstate.get("current_job") == self.id and wstate.get("chunks_done") is not None:
+                        cdone = int(wstate.get("chunks_done") or 0)
+                        ctot = int(wstate.get("chunks_total") or self.total_chunks)
+                        chits = int(wstate.get("cache_hits") or 0)
+                        self.render_info["chunks_done"] = cdone
+                        self.set_step("render", "running", f"chunk {cdone}/{ctot} (cache {chits})")
+                except json.JSONDecodeError:
+                    pass
+
+            jm = re.search(r"^JOBSTAT=(.+)$", out, flags=re.MULTILINE)
+            if jm:
+                raw_stat = jm.group(1).strip()
+                if raw_stat != "PENDING":
+                    done_meta = json.loads(raw_stat)
+                    break
+
+            if time.time() > deadline:
+                raise RuntimeError(f"Render melebihi batas {max_min:.0f} menit; dihentikan demi hemat CCU.")
+
+        if done_meta.get("status") != "DONE":
+            raise RuntimeError(f"Render worker gagal: {done_meta.get('error')}\n{str(done_meta.get('traceback') or '')[-1000:]}")
+        self.set_step("render", "done", "Selesai di worker hangat" if reused else "Worker siap & render selesai")
+
+        # 4) Unduh hasil & sinkronkan cache_key VM ke WarmSessionManager
+        self.set_step("unduh", "running")
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        outs = done_meta.get("outputs") or {}
+        preset_slug = slugify(self.render_info.get("preset") or "preset")
+        wanted = {
+            "raw_wav": (str(outs.get("raw_wav") or ""), f"{self.basename}_{preset_slug}_raw.wav"),
+            "raw_mp3": (str(outs.get("fast_mp3") or ""), f"{self.basename}_{preset_slug}_128k.mp3"),
+            "report": (str(outs.get("report_json") or ""), f"{self.basename}_{preset_slug}_report.json"),
+        }
+        for key, (remote, local_name) in wanted.items():
+            if not remote:
+                raise RuntimeError(f"Worker tidak mengembalikan path output '{key}'")
+            dst = self.out_dir / local_name
+            self.colab(["download", "-s", self.session, remote, str(dst)], timeout=300, retries=3)
+            if not dst.exists() or dst.stat().st_size == 0:
+                raise RuntimeError(f"Unduhan kosong: {local_name}")
+            self.outputs[key] = local_name
+
+        report_path = self.out_dir / wanted["report"][1]
+        rendered_keys = self._ingest_report_metrics(report_path)
+        rep_model_id = None
+        try:
+            rep_model_id = load_json(report_path).get("model_identity")
+        except Exception:  # noqa: BLE001
+            pass
+        ws.record_job_completion(self._model_key_for_job, rep_model_id or model_identity, rendered_keys)
+        self.master_src = self.out_dir / wanted["raw_wav"][1]
+        self.set_step("unduh", "done", ", ".join(self.outputs.values()))
+
+        # 5) Jaga sesi tetap hangat atau matikan sesuai pilihan pengguna
+        if self.keep_warm:
+            self.session_kept_alive = True
+            self.set_step("matikan_colab", "done", f"Sesi hangat aktif ({self.idle_timeout_sec // 60}m idle / 60m maks)")
+            self.log(f"Sesi Colab hangat dijaga aktif (auto-mati {self.idle_timeout_sec // 60}m idle / maks {HARD_SESSION_LIMIT_SEC // 60}m).")
+        else:
+            self.set_step("matikan_colab", "running")
+            self.shutdown = ws.stop(reason="job_done_oneshot", force_colab_stop=True)
+            self.ccu_after = self.shutdown.get("balance")
+            ok = self.shutdown.get("verified")
+            self.set_step("matikan_colab", "done" if ok else "failed",
+                          f"No active sessions | 0.00/hr | saldo {self.ccu_after}" if ok else "BELUM terverifikasi!")
+            if not ok:
+                raise RuntimeError("Colab BELUM terverifikasi mati! Tekan 'Darurat: Matikan Colab' lalu cek colab usage.")
+
+    def _real_body_oneshot(self) -> None:
         # Pra-cek: jangan menabrak sesi lain (stop --all di akhir akan mematikannya).
         st = colab_status()
         self.ccu_before = st["balance"]
@@ -994,39 +1395,7 @@ class Job:
             if not dst.exists() or dst.stat().st_size == 0:
                 raise RuntimeError(f"Unduhan kosong: {local_name}")
             self.outputs[key] = local_name
-        try:
-            rep = load_json(self.out_dir / wanted["report"][1])
-            self.metrics["render"] = {k: rep.get(k) for k in (
-                "total_duration_sec", "total_words", "overall_wpm", "mean_chunk_word_similarity",
-                "mean_chunk_char_similarity", "mean_section_word_similarity", "mean_section_char_similarity",
-                "total_retries", "total_retries_paid", "total_attempts_paid",
-                "total_hallucination_flags", "needs_review_count", "elapsed_sec", "rubberband_used")}
-            self.metrics["render"]["range_semitone"] = (rep.get("overall_pitch") or {}).get("range_semitone")
-            self.metrics["render"]["p50_hz"] = (rep.get("overall_pitch") or {}).get("p50_hz")
-            low = []
-            all_chunks = []
-            for s in rep.get("sections", []):
-                for c in s.get("chunks", []):
-                    row = {
-                        "s": s["section"],
-                        "c": c["chunk_index"],
-                        "tts": c["tts_text"],
-                        "asr": c.get("asr_text", ""),
-                        "word": c.get("word_similarity"),
-                        "char": c.get("char_similarity"),
-                        "needs_review": bool(c.get("needs_review")),
-                        "slot_id": c.get("slot_id") or cc.chunk_slot_id(c["tts_text"], c.get("punct_type", "period"), c.get("style_override")),
-                        "cache_key": c.get("cache_key"),
-                        "from_cache": bool(c.get("from_cache", False)),
-                        "flags": c.get("hallucination_flags") or [],
-                    }
-                    all_chunks.append(row)
-                    if row["needs_review"] or (row["word"] is not None and row["word"] < 0.95):
-                        low.append(row)
-            self.metrics["low_chunks"] = low
-            self.metrics["all_chunks"] = all_chunks
-        except Exception as exc:  # noqa: BLE001
-            self.log(f"Laporan tidak terbaca: {exc}")
+        self._ingest_report_metrics(self.out_dir / wanted["report"][1])
         self.master_src = self.out_dir / wanted["raw_wav"][1]
         self.set_step("unduh", "done", ", ".join(self.outputs.values()))
 
@@ -1169,15 +1538,16 @@ class Job:
 
 
 class JobManager:
-    def __init__(self) -> None:
+    def __init__(self, warm_session: WarmSessionManager | None = None) -> None:
         self.current: Job | None = None
+        self.warm_session = warm_session
         self._lock = threading.Lock()
 
     def start(self, params: dict, dry_run: bool) -> Job:
         with self._lock:
             if self.current and self.current.status in ("queued", "running", "need_oauth"):
                 raise RuntimeError("Masih ada job berjalan. Tunggu selesai atau batalkan.")
-            job = Job(params, dry_run)
+            job = Job(params, dry_run, warm_session=self.warm_session)
             self.current = job
             threading.Thread(target=job.run, name=f"job-{job.id}", daemon=True).start()
             return job
@@ -1211,7 +1581,11 @@ class WarmSessionManager:
         self.state = "idle"
         self.session: str | None = None
         self.model_key: str | None = None
+        self.model_identity: str | None = None
+        self.model_identities: dict[str, str] = {}
+        self.vm_cached_keys: set[str] = set()
         self.worker_ready = False
+        self.job_busy = False
         self.oauth_url: str | None = None
         self.oauth_event = threading.Event()
         self.started_ts: float | None = None
@@ -1220,9 +1594,11 @@ class WarmSessionManager:
         self.ccu_before: float | None = None
         self.ccu_after: float | None = None
         self.shutdown_info: dict[str, Any] = {}
+        self.last_stop_reason: str | None = None
         self.error: str | None = None
         self._lock = threading.Lock()
         self._stop_watchdog = threading.Event()
+        self._watchdog_thread: threading.Thread | None = None
 
     def check_guards(self, now_ts: float | None = None) -> str | None:
         """Return guard reason ('hard_limit' or 'idle_timeout') if limits exceeded, else None."""
@@ -1234,6 +1610,95 @@ class WarmSessionManager:
         if self.last_activity_ts is not None and (now - self.last_activity_ts) >= self.idle_timeout_sec:
             return "idle_timeout"
         return None
+
+    def should_auto_stop(self, now_ts: float | None = None) -> str | None:
+        """Enforce hard_limit always, but never kill an actively rendering job for idle_timeout."""
+        reason = self.check_guards(now_ts=now_ts)
+        if reason == "idle_timeout" and self.job_busy:
+            return None
+        return reason
+
+    def set_idle_timeout(self, idle_timeout_sec: int) -> int:
+        with self._lock:
+            clamped = max(300, min(self.hard_limit_sec, int(idle_timeout_sec)))
+            self.idle_timeout_sec = clamped
+            return clamped
+
+    def mark_busy(self, busy: bool) -> None:
+        with self._lock:
+            self.job_busy = bool(busy)
+            if self.active:
+                self.state = "busy" if self.job_busy else "ready"
+            self.last_activity_ts = time.time()
+
+    def is_key_cached(self, cache_key: str) -> bool:
+        with self._lock:
+            return bool(self.active and self.worker_ready and cache_key in self.vm_cached_keys)
+
+    def register_ready(
+        self,
+        session: str,
+        model_key: str,
+        model_identity: str,
+        ccu_before: float | None = None,
+        idle_timeout_sec: int | None = None,
+    ) -> None:
+        now = time.time()
+        with self._lock:
+            self._stop_watchdog.set()
+            stop_evt = threading.Event()
+            self._stop_watchdog = stop_evt
+            self.session = session
+            self.model_key = model_key
+            self.model_identity = model_identity
+            self.model_identities = {model_key: model_identity}
+            self.vm_cached_keys.clear()
+            self.ccu_before = ccu_before
+            self.ccu_after = None
+            if idle_timeout_sec is not None:
+                self.idle_timeout_sec = max(300, min(self.hard_limit_sec, int(idle_timeout_sec)))
+            self.started_ts = now
+            self.last_activity_ts = now
+            self.jobs_completed = 0
+            self.job_busy = False
+            self.active = True
+            self.worker_ready = True
+            self.state = "ready"
+            self.oauth_url = None
+            self.shutdown_info = {}
+            self.last_stop_reason = None
+            self.error = None
+        self._ensure_watchdog_started(stop_evt)
+
+    def record_job_completion(
+        self,
+        model_key: str,
+        model_identity: str | None,
+        cache_keys: list[str],
+    ) -> None:
+        with self._lock:
+            self.jobs_completed += 1
+            self.model_key = model_key
+            if model_identity:
+                self.model_identity = model_identity
+                self.model_identities[model_key] = model_identity
+            self.vm_cached_keys.update(k for k in cache_keys if k)
+            self.job_busy = False
+            if self.active:
+                self.state = "ready"
+            self.last_activity_ts = time.time()
+
+    def _ensure_watchdog_started(self, stop_evt: threading.Event) -> None:
+        def _watch() -> None:
+            while not stop_evt.wait(5.0):
+                reason = self.should_auto_stop()
+                if reason:
+                    self.stop(reason=reason, force_colab_stop=True)
+                    return
+
+        t = threading.Thread(target=_watch, name="warm-session-watchdog", daemon=True)
+        self._watchdog_thread = t
+        t.start()
 
     def touch_activity(self, now_ts: float | None = None) -> None:
         with self._lock:
@@ -1253,7 +1718,10 @@ class WarmSessionManager:
                 "state": self.state,
                 "session": self.session,
                 "model_key": self.model_key,
+                "model_identity": self.model_identity,
                 "worker_ready": self.worker_ready,
+                "job_busy": self.job_busy,
+                "cached_chunks_count": len(self.vm_cached_keys),
                 "oauth_url": self.oauth_url if self.state == "need_oauth" else None,
                 "idle_remaining_sec": idle_rem,
                 "session_remaining_sec": sess_rem,
@@ -1263,20 +1731,28 @@ class WarmSessionManager:
                 "ccu_before": self.ccu_before,
                 "ccu_after": self.ccu_after,
                 "error": self.error,
+                "last_stop_reason": self.last_stop_reason,
                 "shutdown_verified": bool(self.shutdown_info.get("verified")) if self.shutdown_info else None,
             }
 
-    def stop(self, reason: str = "manual") -> dict[str, Any]:
+    def stop(self, reason: str = "manual", force_colab_stop: bool = False) -> dict[str, Any]:
         with self._lock:
             self._stop_watchdog.set()
-            was_active = self.active
+            was_active = self.active or force_colab_stop
             self.state = f"stopping:{reason}"
         res = colab_stop_all_verified() if was_active else colab_status()
         with self._lock:
             self.active = False
             self.worker_ready = False
+            self.job_busy = False
+            self.session = None
+            self.model_key = None
+            self.model_identity = None
+            self.model_identities.clear()
+            self.vm_cached_keys.clear()
             self.oauth_url = None
             self.state = "idle"
             self.ccu_after = res.get("balance")
             self.shutdown_info = res
+            self.last_stop_reason = reason
         return res

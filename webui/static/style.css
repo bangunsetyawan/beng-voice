@@ -152,3 +152,8 @@ table.lex tr.dirty input { border-color: #6b5a2a; }
 .warn-tag { background: #3a1c1c; color: #ffb3b3; }
 tr.row-changed { background: rgba(224, 168, 77, 0.06); }
 tr.row-warn { background: rgba(224, 93, 93, 0.08); }
+.warm-controls { margin-top: 2px; font-size: 13px; }
+.warm-controls select { min-width: 170px; padding: 5px 8px; font-size: 13px; }
+.warm-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 8px 0 4px; background: #11151b; font-size: 13px; }
+.warm-bar.active { border-color: #2c6b4f; background: #10241b; color: #b7f0d2; }
+.cache-hit-tag { margin-left: 4px; }
