@@ -18,6 +18,8 @@ for _p in (str(FINETUNE_DIR), str(WEBUI_DIR)):
         sys.path.insert(0, _p)
 
 import chunk_cache as cc  # noqa: E402
+import colab_worker  # noqa: E402
+import infer_v2  # noqa: E402
 import runner  # noqa: E402
 import server  # noqa: E402
 import text_normalizer as tn  # noqa: E402
@@ -163,6 +165,96 @@ class TestDrivemountDeadlineAndWarmSession(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
             t.join(timeout=3)
+
+
+class TestTempoGuardAndPartialAggregation(unittest.TestCase):
+    def test_tempo_guard_accepts_word_1_0_at_150_wpm_without_retry(self) -> None:
+        self.assertEqual(infer_v2.DEFAULT_MAX_WPM_AT_1X, 160.0)
+        txt = "Hari yang baik itu bukan hari yang paling padat."
+        # 9 words / 3.6 sec = 150.0 WPM; exact ASR match -> word_similarity == 1.0
+        ev_default = infer_v2.classify_chunk_metrics(
+            target_text=txt,
+            hyp_text=txt,
+            dur_sec=3.6,
+            max_gap_sec=0.05,
+            max_wpm=infer_v2.DEFAULT_MAX_WPM_AT_1X,
+        )
+        self.assertEqual(ev_default["word_similarity"], 1.0)
+        self.assertEqual(ev_default["wpm"], 150.0)
+        self.assertTrue(ev_default["is_clean"])
+        self.assertTrue(infer_v2.should_accept_chunk_candidate(ev_default))
+        self.assertEqual(ev_default["hallucination_flags"], [])
+        self.assertEqual(ev_default["tempo_warnings"], [])
+
+        # Even against old 136.6 WPM ceiling or above 160 WPM (180 WPM), word=1.0 must accept without retry
+        ev_old_cap = infer_v2.classify_chunk_metrics(
+            target_text=txt,
+            hyp_text=txt,
+            dur_sec=3.6,
+            max_gap_sec=0.05,
+            max_wpm=136.6,
+        )
+        self.assertTrue(ev_old_cap["is_clean"])
+        self.assertTrue(infer_v2.should_accept_chunk_candidate(ev_old_cap))
+        self.assertEqual(ev_old_cap["hallucination_flags"], [])
+        self.assertTrue(any("rushed_speech:150.0wpm>136.6" in w for w in ev_old_cap["tempo_warnings"]))
+
+        ev_over_160 = infer_v2.classify_chunk_metrics(
+            target_text=txt,
+            hyp_text=txt,
+            dur_sec=3.0,  # 180.0 WPM > 160.0
+            max_gap_sec=0.05,
+            max_wpm=160.0,
+        )
+        self.assertTrue(ev_over_160["is_clean"])
+        self.assertTrue(infer_v2.should_accept_chunk_candidate(ev_over_160))
+        self.assertEqual(ev_over_160["hallucination_flags"], [])
+        self.assertTrue(any("rushed_speech:180.0wpm>160.0" in w for w in ev_over_160["tempo_warnings"]))
+
+        # When word accuracy fails (< 0.95) AND tempo > 160 WPM, rushed_speech stays a blocking flag
+        ev_fail_word = infer_v2.classify_chunk_metrics(
+            target_text=txt,
+            hyp_text="Hari yang baik itu bukan hari yang paling salah.",
+            dur_sec=3.1,  # 174.2 WPM > 160.0
+            max_gap_sec=0.05,
+            max_wpm=160.0,
+        )
+        self.assertLess(ev_fail_word["word_similarity"], infer_v2.NEEDS_REVIEW_WORD_THRESHOLD)
+        self.assertFalse(ev_fail_word["is_clean"])
+        self.assertFalse(infer_v2.should_accept_chunk_candidate(ev_fail_word))
+        self.assertTrue(any("rushed_speech:" in f for f in ev_fail_word["hallucination_flags"]))
+
+        # Hard blockers (internal_gap) still trigger retry even if word_similarity == 1.0
+        ev_hard_gap = infer_v2.classify_chunk_metrics(
+            target_text=txt,
+            hyp_text=txt,
+            dur_sec=4.5,
+            max_gap_sec=0.70,
+            max_wpm=160.0,
+        )
+        self.assertFalse(ev_hard_gap["is_clean"])
+        self.assertFalse(infer_v2.should_accept_chunk_candidate(ev_hard_gap))
+        self.assertTrue(any("internal_gap:" in f for f in ev_hard_gap["hallucination_flags"]))
+
+    def test_partial_aggregation_and_fast_polling_constants(self) -> None:
+        chunks = [
+            {"tts_text": "Pagi hari terasa ringan.", "asr_text": "Pagi hari terasa ringan.", "p10_hz": 110.0, "p50_hz": 122.0, "p90_hz": 154.0},
+            {"tts_text": "Udara segar masuk perlahan.", "asr_text": "Udara segar masuk perlahan.", "p10_hz": 108.0, "p50_hz": 124.0, "p90_hz": 160.0},
+            {"tts_text": "Pikiran menjadi lebih jernih.", "asr_text": "Pikiran menjadi lebih jernih.", "p10_hz": 112.0, "p50_hz": 126.0, "p90_hz": 158.0},
+        ]
+        sec = colab_worker.aggregate_section_metrics_from_chunks(chunks, total_sec_dur_sec=6.0)
+        self.assertEqual(sec["word_similarity"], 1.0)
+        self.assertEqual(sec["char_similarity"], 1.0)
+        self.assertEqual(sec["metrics_source"], "chunk_cache_aggregate")
+        self.assertEqual(sec["duration_sec"], 6.0)
+        self.assertEqual(sec["pitch"]["p50_hz"], 124.0)
+        self.assertGreater(sec["pitch"]["range_semitone"], 5.0)
+        self.assertLessEqual(colab_worker.POLL_INTERVAL_SEC, 0.2)
+
+        script = runner.build_worker_submit_wait_script("job_test_1", {"job_id": "job_test_1", "mode": "render"})
+        self.assertIn("enqueued_ts", script)
+        self.assertIn("JOBSTAT=", script)
+        self.assertIn("tmp.replace(dst)", script)
 
 
 if __name__ == "__main__":
