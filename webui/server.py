@@ -27,6 +27,7 @@ import runner  # noqa: E402
 
 STATIC = runner.WEBUI / "static"
 MANAGER = runner.JobManager()
+WARM_SESSION = runner.WarmSessionManager()
 mimetypes.add_type("audio/mpeg", ".mp3")
 mimetypes.add_type("audio/wav", ".wav")
 mimetypes.add_type("application/javascript", ".js")
@@ -212,6 +213,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(MANAGER.history())
             if path == "/api/colab/status":
                 return self._json(runner.colab_status())
+            if path == "/api/session/status":
+                return self._json(WARM_SESSION.status())
             return self._err("not found", 404)
         except Exception as exc:  # noqa: BLE001
             traceback.print_exc()
@@ -254,6 +257,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(runner.preview_table_conversion(body.get("text", "")))
             if path == "/api/presets/save":
                 return self._json(runner.save_preset(body.get("name", ""), body.get("label", ""), body.get("params") or {}))
+            if path == "/api/chunk/rerender":
+                bumped = runner.bump_chunk_seed_for_rerender(body.get("slot_id", ""), int(body.get("default_seed") or 1500))
+                if body.get("start_render"):
+                    p = dict(body.get("params") or {})
+                    p["force_full"] = False
+                    job = MANAGER.start(p, bool(body.get("dry_run")))
+                    bumped["job_id"] = job.id
+                return self._json(bumped)
+            if path == "/api/session/stop":
+                return self._json(WARM_SESSION.stop(reason="user"))
             if path == "/api/colab/stop":
                 job = MANAGER.current
                 if job and job.status in ("running", "need_oauth"):

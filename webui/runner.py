@@ -26,6 +26,7 @@ FT = BASE / "finetune"
 WEBUI = BASE / "webui"
 JOBS_DIR = WEBUI / "jobs"
 REMOTE_DIR = WEBUI / "remote"
+CHUNK_CACHE_DIR = WEBUI / "chunk_cache"
 OUT_DIR = BASE / "out_ui"
 BANK_DIR = BASE / "bank"
 BACKUP_DIR = FT / "_backup_webui"
@@ -35,6 +36,8 @@ LEXICON_PATH = FT / "pronunciation_lexicon.json"
 ETALING_PATH = FT / "etaling_lexicon.json"
 
 sys.path.insert(0, str(FT))
+import chunk_cache as cc  # noqa: E402  (stdlib)
+import infer_v2  # noqa: E402  (stdlib-safe)
 import master_audio  # noqa: E402  (stdlib + ffmpeg)
 import text_normalizer as tn  # noqa: E402  (stdlib)
 
@@ -50,7 +53,11 @@ MODELS = {
 }
 DEFAULT_MODEL = "v3_1"
 DEFAULT_PRESET = "narator_hidup_v31"
+DEFAULT_SIMPLE_PRESET = "sederhana_narator_hidup"
 DEFAULT_MASTER = "master_dokumenter_dinamis"
+DRIVEMOUNT_DEADLINE_SEC = 300
+IDLE_TIMEOUT_SEC = 900
+HARD_SESSION_LIMIT_SEC = 3600
 
 _OAUTH_URL_RE = re.compile(
     r"(https://(?:accounts\.google\.com|colab\.research\.google\.com)[^\s\"']+?)\?[^\s\"']+",
@@ -263,10 +270,29 @@ def list_refs() -> list[str]:
 
 def init_payload() -> dict:
     presets_cfg = load_json(PRESETS_PATH)
+    presets = presets_cfg.get("presets", {})
+    simple_list = sorted(
+        [
+            {
+                "key": k,
+                "label": v.get("label", k),
+                "desc": v.get("_simple_desc", ""),
+                "order": int(v.get("_simple_order", 99)),
+                "source_preset": v.get("_source_preset"),
+            }
+            for k, v in presets.items()
+            if v.get("_simple")
+        ],
+        key=lambda x: x["order"],
+    )
+    advanced_keys = [k for k, v in presets.items() if not v.get("_simple")]
     lex = load_json(LEXICON_PATH)
     return {
-        "presets": presets_cfg.get("presets", {}),
+        "presets": presets,
+        "simple_presets": simple_list,
+        "advanced_presets": advanced_keys,
         "default_preset": DEFAULT_PRESET,
+        "default_simple_preset": DEFAULT_SIMPLE_PRESET if DEFAULT_SIMPLE_PRESET in presets else DEFAULT_PRESET,
         "refs": list_refs(),
         "models": MODELS,
         "default_model": DEFAULT_MODEL,
@@ -276,6 +302,8 @@ def init_payload() -> dict:
         "param_limits": PARAM_LIMITS,
         "boost_limits": BOOST_LIMITS,
         "max_text_chars": MAX_TEXT_CHARS,
+        "idle_timeout_sec": IDLE_TIMEOUT_SEC,
+        "hard_session_limit_sec": HARD_SESSION_LIMIT_SEC,
     }
 
 
@@ -407,10 +435,14 @@ def preview(params: dict) -> dict:
         raise ValueError(f"Naskah terlalu panjang ({len(text)} > {MAX_TEXT_CHARS} karakter)")
     name, eff, presets_cfg = effective_preset(params)
     q_boost, e_boost = effective_boosts(params)
+    model_key = params.get("model") or DEFAULT_MODEL
+    model_identity = MODELS.get(model_key, model_key)
     sections = split_sections(text)
     rows: list[dict] = []
     total_pause = 0.0
     total_words = 0
+    cache_store = cc.ChunkCacheStore(CHUNK_CACHE_DIR)
+    cached_count = 0
     with _preview_lock:
         tmp_lex = write_job_lexicons(WEBUI / "_tmp_preview", q_boost, e_boost)
         tn._ETALING_CACHE.clear()
@@ -424,18 +456,50 @@ def preview(params: dict) -> dict:
                 punct = ch.get("punct_type", "period")
                 exag = min(0.95, max(0.20, float(active["exaggeration"]) + float(ch["exag_delta"]) + (0.03 if punct == "clause" else 0.0)))
                 pause = tn.resolve_chunk_pause(ch, active, is_last_chunk_of_sec=last_chunk, is_final_global_chunk=(last_sec and last_chunk))
+                ref_rel = active.get("ref") or ""
+                ref_file = BASE / ref_rel if ref_rel else None
+                ref_sha = cc.file_sha256(ref_file) if (ref_file and ref_file.is_file()) else ref_rel
+                slot_id = cc.chunk_slot_id(ch["tts_text"], punct, style)
+                default_seed = infer_v2.stable_chunk_seed(1500, ch["tts_text"], punct, style, 0)
+                chunk_seed = cache_store.get_or_init_seed(slot_id, default_seed, persist=False)
+                cache_key = cc.compute_chunk_cache_key(
+                    tts_text=ch["tts_text"],
+                    punct_type=punct,
+                    effective_preset=active,
+                    ref_sha256=ref_sha,
+                    model_identity=model_identity,
+                    chunk_seed=chunk_seed,
+                    style_override=style,
+                    explicit_pause_sec=ch.get("explicit_pause_sec"),
+                    is_last_chunk_of_sec=last_chunk,
+                    is_final_global_chunk=(last_sec and last_chunk),
+                    q_boost=q_boost,
+                    e_boost=e_boost,
+                    exag_used=round(exag, 3),
+                )
+                is_cached = cache_store.has(cache_key)
+                if is_cached:
+                    cached_count += 1
                 total_pause += pause
                 total_words += len(ch["tts_text"].split())
                 rows.append({
                     "section": s_idx + 1,
                     "chunk": c_idx + 1,
+                    "orig_text": ch.get("orig_text", ch["tts_text"]),
                     "tts_text": ch["tts_text"],
+                    "norm_tokens": ch.get("norm_tokens") or [],
+                    "norm_changes": ch.get("norm_changes") or [],
                     "word_count": ch["word_count"],
                     "punct_type": punct,
                     "style_override": style,
                     "exaggeration": round(exag, 3),
                     "pause_after_sec": round(pause, 3),
                     "ref": active.get("ref"),
+                    "slot_id": slot_id,
+                    "chunk_seed": chunk_seed,
+                    "cache_key": cache_key,
+                    "cached": is_cached,
+                    "changed_from_cache": not is_cached,
                 })
     # Perkiraan kasar: render v3.1 'narator_hidup_v31' terukur ~97 WPM pada speed 0.98 (sudah termasuk jeda).
     est_wpm = 99.0 * float(eff.get("speed", 1.0))
@@ -448,11 +512,25 @@ def preview(params: dict) -> dict:
         "e_boost": e_boost,
         "sections": len(sections),
         "chunks": rows,
+        "cache_summary": {
+            "total": len(rows),
+            "cached": cached_count,
+            "changed": len(rows) - cached_count,
+        },
         "total_words": total_words,
         "total_pause_sec": round(total_pause, 2),
         "estimated_duration_sec": round(est_sec, 1),
         "audit": audit,
     }
+
+
+def bump_chunk_seed_for_rerender(slot_id: str, default_seed: int = 1500) -> dict:
+    """Bump manifest seed for a single chunk so only that chunk invalidates its cache key."""
+    if not slot_id:
+        raise ValueError("slot_id wajib diisi")
+    store = cc.ChunkCacheStore(CHUNK_CACHE_DIR)
+    new_seed = store.bump_seed(slot_id, default_seed)
+    return {"ok": True, "slot_id": slot_id, "new_seed": new_seed}
 
 
 def save_preset(name: str, label: str, params: dict) -> dict:
@@ -659,8 +737,9 @@ class Job:
             "sections": sections,
         }
         write_json(bundle_dir / "infer_job.json", job)
-        for fn in ("infer_v2.py", "infer_pipeline_v2.py", "text_normalizer.py"):
-            shutil.copy2(FT / fn, bundle_dir / fn)
+        for fn in ("infer_v2.py", "infer_pipeline_v2.py", "text_normalizer.py", "chunk_cache.py", "colab_worker.py"):
+            if (FT / fn).exists():
+                shutil.copy2(FT / fn, bundle_dir / fn)
 
         zip_path = self.dir / "bv_bundle.zip"
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -718,7 +797,8 @@ class Job:
         self.set_step("render", "done", f"simulasi: pakai {src.name}")
         self.set_step("unduh", "running")
         self.out_dir.mkdir(parents=True, exist_ok=True)
-        raw_mp3 = self.out_dir / f"{self.basename}_raw_128k.mp3"
+        preset_slug = slugify(self.render_info.get("preset") or "preset")
+        raw_mp3 = self.out_dir / f"{self.basename}_{preset_slug}_128k.mp3"
         shutil.copy2(src, raw_mp3)
         self.outputs["raw_mp3"] = raw_mp3.name
         self.master_src = raw_mp3
@@ -752,17 +832,29 @@ class Job:
             raise RuntimeError(f"GPU bukan T4: {gpu}")
         self.set_step("nyalakan_colab", "done", gpu)
 
-        # 2) Unggah paket
+        # 2 & 3) Optimasi urutan: mulai Mount Drive SEGERA, unggah paket secara PARALEL selagi menunggu OAuth
+        self.set_step("mount_drive", "running", "memulai mount Drive (paralel unggah)...")
+        mount_err: list[BaseException] = []
+
+        def _mount_worker() -> None:
+            try:
+                self._drivemount()
+            except BaseException as exc:  # noqa: BLE001
+                mount_err.append(exc)
+
+        mount_thread = threading.Thread(target=_mount_worker, name=f"mount-{self.id}", daemon=True)
+        mount_thread.start()
+
         self.set_step("unggah", "running")
         self.colab(["upload", "-s", self.session, str(self.bundle_zip), REMOTE_BUNDLE], timeout=300, retries=3)
         out = self.exec_file(REMOTE_DIR / "extract_bundle.py", timeout=60)
         if "BUNDLE_OK" not in out:
             raise RuntimeError("Ekstrak paket di VM gagal")
-        self.set_step("unggah", "done", f"{self.bundle_zip.stat().st_size // 1024} KB")
+        self.set_step("unggah", "done", f"{self.bundle_zip.stat().st_size // 1024} KB (paralel saat OAuth)")
 
-        # 3) Mount Drive (OAuth bila diminta)
-        self.set_step("mount_drive", "running")
-        self._drivemount()
+        mount_thread.join()
+        if mount_err:
+            raise mount_err[0]
         verify_script = self.dir / "verify_model.py"
         verify_script.write_text(
             (REMOTE_DIR / "verify_model.py").read_text(encoding="utf-8").replace("__MODEL_PATH__", json.dumps(self.render_info["model"])),
@@ -814,13 +906,14 @@ class Job:
                 raise RuntimeError(f"Render melebihi batas {max_min:.0f} menit; dihentikan demi hemat CCU.")
         self.set_step("render", "done", self.render_info.get("final_line", "")[:120])
 
-        # 5) Unduh (hanya audio + laporan; model tetap di Drive)
+        # 5) Unduh (hanya audio + laporan; model tetap di Drive; nama file menyebut preset)
         self.set_step("unduh", "running")
         self.out_dir.mkdir(parents=True, exist_ok=True)
+        preset_slug = slugify(self.render_info.get("preset") or "preset")
         wanted = {
-            "raw_wav": (f"{REMOTE_OUT}/{self.basename}.wav", f"{self.basename}_raw.wav"),
-            "raw_mp3": (f"{REMOTE_OUT}/{self.basename}_128k.mp3", f"{self.basename}_raw_128k.mp3"),
-            "report": (f"{REMOTE_OUT}/{self.basename}_report.json", f"{self.basename}_report.json"),
+            "raw_wav": (f"{REMOTE_OUT}/{self.basename}.wav", f"{self.basename}_{preset_slug}_raw.wav"),
+            "raw_mp3": (f"{REMOTE_OUT}/{self.basename}_128k.mp3", f"{self.basename}_{preset_slug}_128k.mp3"),
+            "report": (f"{REMOTE_OUT}/{self.basename}_report.json", f"{self.basename}_{preset_slug}_report.json"),
         }
         for key, (remote, local_name) in wanted.items():
             dst = self.out_dir / local_name
@@ -832,23 +925,33 @@ class Job:
             rep = load_json(self.out_dir / wanted["report"][1])
             self.metrics["render"] = {k: rep.get(k) for k in (
                 "total_duration_sec", "total_words", "overall_wpm", "mean_chunk_word_similarity",
-                "mean_section_word_similarity", "total_retries", "total_retries_paid", "total_attempts_paid",
+                "mean_chunk_char_similarity", "mean_section_word_similarity", "mean_section_char_similarity",
+                "total_retries", "total_retries_paid", "total_attempts_paid",
                 "total_hallucination_flags", "needs_review_count", "elapsed_sec", "rubberband_used")}
             self.metrics["render"]["range_semitone"] = (rep.get("overall_pitch") or {}).get("range_semitone")
             self.metrics["render"]["p50_hz"] = (rep.get("overall_pitch") or {}).get("p50_hz")
             low = []
+            all_chunks = []
             for s in rep.get("sections", []):
                 for c in s.get("chunks", []):
-                    if c.get("needs_review") or c.get("word_similarity", 1.0) < 0.95:
-                        low.append({
-                            "s": s["section"],
-                            "c": c["chunk_index"],
-                            "tts": c["tts_text"],
-                            "asr": c["asr_text"],
-                            "word": c["word_similarity"],
-                            "flags": c.get("hallucination_flags") or [],
-                        })
+                    row = {
+                        "s": s["section"],
+                        "c": c["chunk_index"],
+                        "tts": c["tts_text"],
+                        "asr": c.get("asr_text", ""),
+                        "word": c.get("word_similarity"),
+                        "char": c.get("char_similarity"),
+                        "needs_review": bool(c.get("needs_review")),
+                        "slot_id": c.get("slot_id") or cc.chunk_slot_id(c["tts_text"], c.get("punct_type", "period"), c.get("style_override")),
+                        "cache_key": c.get("cache_key"),
+                        "from_cache": bool(c.get("from_cache", False)),
+                        "flags": c.get("hallucination_flags") or [],
+                    }
+                    all_chunks.append(row)
+                    if row["needs_review"] or (row["word"] is not None and row["word"] < 0.95):
+                        low.append(row)
             self.metrics["low_chunks"] = low
+            self.metrics["all_chunks"] = all_chunks
         except Exception as exc:  # noqa: BLE001
             self.log(f"Laporan tidak terbaca: {exc}")
         self.master_src = self.out_dir / wanted["raw_wav"][1]
@@ -881,7 +984,7 @@ class Job:
             q.put(None)
 
         threading.Thread(target=reader, daemon=True).start()
-        deadline = time.time() + 900
+        deadline = time.time() + DRIVEMOUNT_DEADLINE_SEC
         sent_enter = False
         transcript: list[str] = []
         try:
@@ -915,14 +1018,30 @@ class Job:
                     raise Cancelled("Dibatalkan saat mount Drive")
                 if time.time() > deadline:
                     proc.kill()
-                    raise RuntimeError("Mount Drive habis waktu (15 menit)")
+                    raise RuntimeError(f"Mount Drive habis waktu ({DRIVEMOUNT_DEADLINE_SEC // 60} menit)")
             proc.wait(timeout=30)
         finally:
             self.oauth_url = None
             if self.status == "need_oauth":
                 self.status = "running"
         text = "\n".join(transcript)
-        if proc.returncode != 0 or ("Mounted at" not in text and "already mounted" not in text.lower()):
+        mounted = proc.returncode == 0 and ("Mounted at" in text or "already mounted" in text.lower())
+        if (not mounted) and ("Credentials propagated" in text) and ("mount failed" in text.lower()):
+            self.log("[drivemount] Kredensial sudah terpropagasi pasca-timeout 120s; menjalankan 1x remount tanpa OAuth ulang...")
+            retry_py = self.dir / "retry_mount.py"
+            retry_py.write_text(
+                "from google.colab import drive\ndrive.mount('/content/drive', force_remount=False, timeout_ms=300000)\n",
+                encoding="utf-8",
+            )
+            rc2, out2 = run_colab(
+                ["exec", "-s", self.session, "-f", str(retry_py), "--timeout", "120"],
+                timeout=150,
+                cancel_event=self.cancel_event,
+            )
+            self.log(f"[drivemount-retry] rc={rc2} {out2[-300:]}")
+            mounted = rc2 == 0 and ("Mounted at" in out2 or "already mounted" in out2.lower())
+            text = text + "\n" + out2
+        if not mounted:
             raise RuntimeError(f"drivemount gagal (rc={proc.returncode}): {text[-400:]}")
 
     def _shutdown_colab(self) -> None:
@@ -940,7 +1059,8 @@ class Job:
             return
         self.set_step("mastering", "running")
         t = time.time()
-        dst = self.out_dir / f"{self.basename}_{master}_128k.mp3"
+        preset_slug = slugify(self.render_info.get("preset") or "preset")
+        dst = self.out_dir / f"{self.basename}_{preset_slug}_{master}_128k.mp3"
         ff = master_audio.find_ffmpeg()
         src_for_master = self.master_src
         mst_info = master_audio.apply_mastering(src_for_master, dst, master, ff, return_info=True)
@@ -1002,3 +1122,88 @@ class JobManager:
                     except Exception:  # noqa: BLE001
                         pass
         return items
+
+
+class WarmSessionManager:
+    """Manages a guarded 60-minute persistent Colab worker session (15m idle + 60m hard cap)."""
+
+    def __init__(
+        self,
+        idle_timeout_sec: int = IDLE_TIMEOUT_SEC,
+        hard_limit_sec: int = HARD_SESSION_LIMIT_SEC,
+    ) -> None:
+        self.idle_timeout_sec = int(idle_timeout_sec)
+        self.hard_limit_sec = int(hard_limit_sec)
+        self.active = False
+        self.state = "idle"
+        self.session: str | None = None
+        self.model_key: str | None = None
+        self.worker_ready = False
+        self.oauth_url: str | None = None
+        self.oauth_event = threading.Event()
+        self.started_ts: float | None = None
+        self.last_activity_ts: float | None = None
+        self.jobs_completed = 0
+        self.ccu_before: float | None = None
+        self.ccu_after: float | None = None
+        self.shutdown_info: dict[str, Any] = {}
+        self.error: str | None = None
+        self._lock = threading.Lock()
+        self._stop_watchdog = threading.Event()
+
+    def check_guards(self, now_ts: float | None = None) -> str | None:
+        """Return guard reason ('hard_limit' or 'idle_timeout') if limits exceeded, else None."""
+        if not self.active or self.started_ts is None:
+            return None
+        now = time.time() if now_ts is None else float(now_ts)
+        if (now - self.started_ts) >= self.hard_limit_sec:
+            return "hard_limit"
+        if self.last_activity_ts is not None and (now - self.last_activity_ts) >= self.idle_timeout_sec:
+            return "idle_timeout"
+        return None
+
+    def touch_activity(self, now_ts: float | None = None) -> None:
+        with self._lock:
+            self.last_activity_ts = time.time() if now_ts is None else float(now_ts)
+
+    def status(self, now_ts: float | None = None) -> dict[str, Any]:
+        with self._lock:
+            now = time.time() if now_ts is None else float(now_ts)
+            idle_rem = None
+            sess_rem = None
+            if self.active and self.started_ts is not None:
+                sess_rem = max(0.0, round(self.hard_limit_sec - (now - self.started_ts), 1))
+                base_idle = self.last_activity_ts or self.started_ts
+                idle_rem = max(0.0, round(self.idle_timeout_sec - (now - base_idle), 1))
+            return {
+                "active": self.active,
+                "state": self.state,
+                "session": self.session,
+                "model_key": self.model_key,
+                "worker_ready": self.worker_ready,
+                "oauth_url": self.oauth_url if self.state == "need_oauth" else None,
+                "idle_remaining_sec": idle_rem,
+                "session_remaining_sec": sess_rem,
+                "idle_timeout_sec": self.idle_timeout_sec,
+                "hard_limit_sec": self.hard_limit_sec,
+                "jobs_completed": self.jobs_completed,
+                "ccu_before": self.ccu_before,
+                "ccu_after": self.ccu_after,
+                "error": self.error,
+                "shutdown_verified": bool(self.shutdown_info.get("verified")) if self.shutdown_info else None,
+            }
+
+    def stop(self, reason: str = "manual") -> dict[str, Any]:
+        with self._lock:
+            self._stop_watchdog.set()
+            was_active = self.active
+            self.state = f"stopping:{reason}"
+        res = colab_stop_all_verified() if was_active else colab_status()
+        with self._lock:
+            self.active = False
+            self.worker_ready = False
+            self.oauth_url = None
+            self.state = "idle"
+            self.ccu_after = res.get("balance")
+            self.shutdown_info = res
+        return res
