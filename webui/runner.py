@@ -58,6 +58,79 @@ DEFAULT_MASTER = "master_dokumenter_dinamis"
 DRIVEMOUNT_DEADLINE_SEC = 300
 IDLE_TIMEOUT_SEC = 900
 HARD_SESSION_LIMIT_SEC = 3600
+WORKER_POLL_INTERVAL_SEC = 0.15
+CLIENT_IN_VM_WAIT_SLICE_SEC = 25
+CLIENT_IN_VM_WAIT_POLL_SEC = 0.15
+
+
+def build_worker_wait_script(
+    job_id: str,
+    wait_slice_sec: float = CLIENT_IN_VM_WAIT_SLICE_SEC,
+    poll_sec: float = CLIENT_IN_VM_WAIT_POLL_SEC,
+) -> str:
+    """Build bounded in-VM poll script (0.15s local check, <=25s slice) to avoid multi-second client RPC tail latency."""
+    return (
+        "import json, time\n"
+        "from pathlib import Path\n"
+        f"jid = {json.dumps(job_id)}\n"
+        "d = Path(f'/content/worker_queue/done/{jid}.json')\n"
+        "f = Path(f'/content/worker_queue/failed/{jid}.json')\n"
+        "t0 = time.monotonic()\n"
+        f"deadline = t0 + {float(wait_slice_sec):.2f}\n"
+        "stat = 'PENDING'\n"
+        "while True:\n"
+        "    if d.exists():\n"
+        "        stat = json.dumps(json.loads(d.read_text(encoding='utf-8')), separators=(',', ':'))\n"
+        "        break\n"
+        "    if f.exists():\n"
+        "        stat = json.dumps(json.loads(f.read_text(encoding='utf-8')), separators=(',', ':'))\n"
+        "        break\n"
+        "    if time.monotonic() >= deadline:\n"
+        "        break\n"
+        f"    time.sleep({float(poll_sec):.3f})\n"
+        "print('VM_WAIT_SEC=' + f'{time.monotonic() - t0:.3f}', flush=True)\n"
+        "print('JOBSTAT=' + stat, flush=True)\n"
+    )
+
+
+def build_worker_submit_wait_script(
+    job_id: str,
+    job_payload: dict[str, Any],
+    wait_slice_sec: float = CLIENT_IN_VM_WAIT_SLICE_SEC,
+    poll_sec: float = CLIENT_IN_VM_WAIT_POLL_SEC,
+) -> str:
+    """Atomically enqueue a worker job with VM-synced enqueued_ts and immediately wait inside the VM."""
+    payload_json = json.dumps(job_payload, ensure_ascii=False)
+    return (
+        "import json, time\n"
+        "from pathlib import Path\n"
+        f"jid = {json.dumps(job_id)}\n"
+        f"payload = json.loads({json.dumps(payload_json)})\n"
+        "payload['enqueued_ts'] = time.time()\n"
+        "pdir = Path('/content/worker_queue/pending')\n"
+        "pdir.mkdir(parents=True, exist_ok=True)\n"
+        "tmp = pdir / f'{jid}.json.tmp'\n"
+        "dst = pdir / f'{jid}.json'\n"
+        "tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')\n"
+        "tmp.replace(dst)\n"
+        "d = Path(f'/content/worker_queue/done/{jid}.json')\n"
+        "f = Path(f'/content/worker_queue/failed/{jid}.json')\n"
+        "t0 = time.monotonic()\n"
+        f"deadline = t0 + {float(wait_slice_sec):.2f}\n"
+        "stat = 'PENDING'\n"
+        "while True:\n"
+        "    if d.exists():\n"
+        "        stat = json.dumps(json.loads(d.read_text(encoding='utf-8')), separators=(',', ':'))\n"
+        "        break\n"
+        "    if f.exists():\n"
+        "        stat = json.dumps(json.loads(f.read_text(encoding='utf-8')), separators=(',', ':'))\n"
+        "        break\n"
+        "    if time.monotonic() >= deadline:\n"
+        "        break\n"
+        f"    time.sleep({float(poll_sec):.3f})\n"
+        "print('VM_WAIT_SEC=' + f'{time.monotonic() - t0:.3f}', flush=True)\n"
+        "print('JOBSTAT=' + stat, flush=True)\n"
+    )
 
 _OAUTH_URL_RE = re.compile(
     r"(https://(?:accounts\.google\.com|colab\.research\.google\.com)[^\s\"']+?)\?[^\s\"']+",

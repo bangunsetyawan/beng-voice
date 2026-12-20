@@ -12,10 +12,13 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import difflib
 import json
+import math
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -38,6 +41,8 @@ from text_normalizer import (  # noqa: E402
 )
 
 WIB = _dt.timezone(_dt.timedelta(hours=7))
+POLL_INTERVAL_SEC = 0.15
+IDLE_STATE_WRITE_INTERVAL_SEC = 2.0
 QUEUE_ROOT = Path("/content/worker_queue")
 PENDING_DIR = QUEUE_ROOT / "pending"
 DONE_DIR = QUEUE_ROOT / "done"
@@ -100,6 +105,58 @@ def export_fast_mp3(wav_path: Path, mp3_path: Path) -> int:
     return mp3_path.stat().st_size
 
 
+def aggregate_overall_pitch_from_chunks(chunk_metas: list[dict[str, Any]], total_dur_sec: float) -> dict[str, Any]:
+    """Pure-stdlib pitch aggregation from cached/new chunk stats (avoids redundant full-audio librosa.pyin)."""
+    p50_vals = [float(c["p50_hz"]) for c in chunk_metas if c.get("p50_hz") is not None and float(c["p50_hz"]) > 0]
+    if not p50_vals:
+        return {
+            "duration_sec": round(float(total_dur_sec), 2),
+            "p10_hz": None,
+            "p50_hz": None,
+            "p90_hz": None,
+            "range_semitone": 0.0,
+        }
+    p10_vals = [float(c["p10_hz"]) for c in chunk_metas if c.get("p10_hz") is not None and float(c["p10_hz"]) > 0] or p50_vals
+    p90_vals = [float(c["p90_hz"]) for c in chunk_metas if c.get("p90_hz") is not None and float(c["p90_hz"]) > 0] or p50_vals
+    p10 = round(float(statistics.median(p10_vals)), 2)
+    p50 = round(float(statistics.median(p50_vals)), 2)
+    p90 = round(float(statistics.median(p90_vals)), 2)
+    st = round(float(12.0 * math.log2(p90 / p10)), 2) if p10 > 0 and p90 >= p10 else 0.0
+    return {
+        "duration_sec": round(float(total_dur_sec), 2),
+        "p10_hz": p10,
+        "p50_hz": p50,
+        "p90_hz": p90,
+        "range_semitone": st,
+    }
+
+
+def aggregate_section_metrics_from_chunks(
+    chunk_reports: list[dict[str, Any]],
+    total_sec_dur_sec: float,
+    alias_map: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Pure-stdlib section metrics built strictly from cached + newly evaluated chunk metadata."""
+    ref_text = " ".join((c.get("tts_text") or "").strip() for c in chunk_reports if (c.get("tts_text") or "").strip())
+    asr_text = " ".join((c.get("asr_text") or "").strip() for c in chunk_reports if (c.get("asr_text") or "").strip())
+    ref_n = infer_v2.eval_norm(ref_text, alias_map)
+    hyp_n = infer_v2.eval_norm(asr_text, alias_map)
+    w_sim = round(infer_v2.word_similarity(ref_n, hyp_n), 4)
+    c_sim = round(difflib.SequenceMatcher(None, ref_n, hyp_n).ratio(), 4)
+    dur = max(float(total_sec_dur_sec), 0.01)
+    wpm = round((len(ref_n.split()) / dur) * 60.0, 1)
+    pitch = aggregate_overall_pitch_from_chunks(chunk_reports, total_sec_dur_sec)
+    return {
+        "duration_sec": pitch["duration_sec"],
+        "wpm": wpm,
+        "word_similarity": w_sim,
+        "char_similarity": c_sim,
+        "pitch": pitch,
+        "asr_text": asr_text,
+        "metrics_source": "chunk_cache_aggregate",
+    }
+
+
 def synth_one_chunk(
     model: Any,
     whisper: Any,
@@ -130,7 +187,7 @@ def synth_one_chunk(
     exag_boost_clause = 0.03 if punct_type == "clause" else 0.0
     exag = min(0.95, max(0.20, base_exag + float(ch.get("exag_delta", 0.0)) + exag_boost_clause))
     target_wpm = round(115.0 * base_speed, 1)
-    max_wpm = round(138.0 * base_speed, 1)
+    max_wpm = round(infer_v2.DEFAULT_MAX_WPM_AT_1X * base_speed, 1)
     ref_word_count = len(infer_v2.eval_norm(ch["tts_text"], alias_map).split())
 
     retry_schedule = [
@@ -199,17 +256,15 @@ def synth_one_chunk(
             best_params_used = (try_temp, try_cfg, round(speed, 4))
             dsp_method = cand_dsp
 
-        if (
-            ev["is_clean"]
-            and ev["word_similarity"] >= infer_v2.NEEDS_REVIEW_WORD_THRESHOLD
-            and (ev["char_similarity"] >= 0.95 or ref_word_count <= 3)
-        ):
+        if infer_v2.should_accept_chunk_candidate(ev, ref_word_count):
             break
 
     assert best_arr is not None and best_ev is not None
+    tp0 = time.monotonic()
     best_ev["pitch"] = infer_v2.measure_pitch_arr(best_arr, sr)
     rms_val = float(np.sqrt(np.mean(best_arr * best_arr))) if len(best_arr) else 0.0
     rms_db = round(float(20.0 * np.log10(max(rms_val, 1e-8))), 2)
+    t_pitch = time.monotonic() - tp0
     if best_ev["word_similarity"] < infer_v2.NEEDS_REVIEW_WORD_THRESHOLD:
         best_ev["hallucination_flags"].append(f"low_word_sim:{best_ev['word_similarity']:.4f}")
         best_ev["is_clean"] = False
@@ -240,11 +295,15 @@ def synth_one_chunk(
         "target_wpm": target_wpm,
         "max_wpm": max_wpm,
         "duration_sec": best_ev["pitch"]["duration_sec"],
+        "p10_hz": best_ev["pitch"]["p10_hz"],
         "p50_hz": best_ev["pitch"]["p50_hz"],
+        "p90_hz": best_ev["pitch"]["p90_hz"],
+        "range_semitone": best_ev["pitch"]["range_semitone"],
         "rms_db": rms_db,
         "hallucination_flags": list(best_ev["hallucination_flags"]),
+        "tempo_warnings": list(best_ev.get("tempo_warnings") or []),
     }
-    return best_arr, meta, {"synth_sec": t_synth, "asr_sec": t_asr}
+    return best_arr, meta, {"synth_sec": t_synth, "asr_sec": t_asr, "pitch_sec": t_pitch}
 
 
 def process_render_job(
@@ -264,6 +323,12 @@ def process_render_job(
     import soundfile as sf
 
     t_job0 = time.monotonic()
+    wall_start_ts = time.time()
+    worker_queue_wait_sec = (
+        round(max(0.0, wall_start_ts - float(job["enqueued_ts"])), 3)
+        if job.get("enqueued_ts") is not None
+        else None
+    )
     job_id = str(job["job_id"])
     basename = str(job.get("output_basename") or job.get("job_name") or job_id)
     presets_cfg = job.get("presets_cfg") or json.loads(PRESETS_PATH.read_text(encoding="utf-8"))
@@ -288,6 +353,7 @@ def process_render_job(
     chunks_out_dir.mkdir(parents=True, exist_ok=True)
 
     # Plan all chunks across sections first
+    t_plan0 = time.monotonic()
     planned: list[dict[str, Any]] = []
     for s_idx, sec_text in enumerate(sections):
         chunks = split_script_chunks(sec_text, str(lex_path), preset=preset)
@@ -336,8 +402,10 @@ def process_render_job(
                 "pause_sec": pause_sec,
             })
 
+    total_plan_cache_sec = time.monotonic() - t_plan0
     total_synth_sec = 0.0
     total_asr_sec = 0.0
+    total_pitch_io_sec = 0.0
     cache_hits = 0
     cache_misses = 0
     results: list[dict[str, Any]] = []
@@ -346,8 +414,12 @@ def process_render_job(
         ck = item["cache_key"]
         use_cache = partial and (not force_full) and (ck not in force_rerender_keys) and cache_store.has(ck)
         if use_cache:
-            wav_arr, _ = librosa.load(str(cache_store.wav_path(ck)), sr=sr, mono=True)
-            wav_arr = wav_arr.astype(np.float32)
+            tc0 = time.monotonic()
+            wav_arr, file_sr = sf.read(str(cache_store.wav_path(ck)), dtype="float32")
+            if wav_arr.ndim > 1:
+                wav_arr = wav_arr.mean(axis=1).astype(np.float32)
+            if int(file_sr) != sr:
+                wav_arr = librosa.resample(wav_arr, orig_sr=int(file_sr), target_sr=sr).astype(np.float32)
             meta = dict(cache_store.get_meta(ck) or {})
             meta["from_cache"] = True
             meta["cache_key"] = ck
@@ -355,6 +427,7 @@ def process_render_job(
             meta["chunk_index"] = item["c_idx"] + 1
             meta["pause_after_sec"] = item["pause_sec"]
             cache_hits += 1
+            total_plan_cache_sec += time.monotonic() - tc0
         else:
             wav_arr, meta, tm = synth_one_chunk(
                 model=model,
@@ -372,15 +445,18 @@ def process_render_job(
             )
             total_synth_sec += tm["synth_sec"]
             total_asr_sec += tm["asr_sec"]
+            total_pitch_io_sec += tm["pitch_sec"]
             meta["from_cache"] = False
             meta["cache_key"] = ck
             meta["slot_id"] = item["slot_id"]
             meta["chunk_index"] = item["c_idx"] + 1
             meta["pause_after_sec"] = item["pause_sec"]
             # Write chunk WAV immediately to persistent cache and job chunks dir
+            tw0 = time.monotonic()
             tmp_wav = chunks_out_dir / f"s{item['s_idx']+1}_c{item['c_idx']+1}_{ck[:10]}.wav"
             sf.write(str(tmp_wav), wav_arr, sr)
             cache_store.put_bytes(ck, tmp_wav.read_bytes(), meta)
+            total_pitch_io_sec += time.monotonic() - tw0
             cache_misses += 1
 
         results.append({"item": item, "arr": wav_arr, "meta": meta})
@@ -394,6 +470,7 @@ def process_render_job(
 
     # Seam continuity check for partial render (when both new and cached chunks exist)
     t_seam0 = time.monotonic()
+    t_seam_neighbor = 0.0
     seam_checks: list[dict[str, Any]] = []
     neighbor_rerendered: list[int] = []
     if partial and cache_hits > 0 and cache_misses > 0:
@@ -431,6 +508,8 @@ def process_render_job(
             )
             total_synth_sec += tm["synth_sec"]
             total_asr_sec += tm["asr_sec"]
+            total_pitch_io_sec += tm["pitch_sec"]
+            t_seam_neighbor += tm["synth_sec"] + tm["asr_sec"] + tm["pitch_sec"]
             meta["from_cache"] = False
             meta["seam_neighbor_rerender"] = True
             meta["cache_key"] = n_item["cache_key"]
@@ -440,10 +519,12 @@ def process_render_job(
             results[n_idx]["arr"] = wav_arr
             results[n_idx]["meta"] = meta
             neighbor_rerendered.append(n_idx)
-    seam_check_sec = round(time.monotonic() - t_seam0, 3)
+    seam_check_sec = round(max(0.0, (time.monotonic() - t_seam0) - t_seam_neighbor), 3)
 
     # Assemble sections and full audio
     t_concat0 = time.monotonic()
+    is_partial_reuse = bool(partial and (not force_full) and cache_hits > 0)
+    skip_full_eval = bool(job.get("skip_full_eval", is_partial_reuse))
     pause_rng = np.random.default_rng(seed_base)
     all_audio_parts: list[Any] = []
     sections_report: list[dict[str, Any]] = []
@@ -489,15 +570,20 @@ def process_render_job(
             chunk_reports.append(meta)
 
         sec_arr = np.concatenate(sec_parts) if sec_parts else np.zeros(sr, dtype=np.float32)
-        sec_ev = infer_v2.evaluate_chunk_candidate(
-            whisper,
-            sec_arr,
-            sr,
-            " ".join(c["tts_text"] for c in chunk_reports),
-            max_wpm=999.0,
-            measure_pitch=True,
-            alias_map=alias_map,
-        )
+        sec_dur_sec = float(len(sec_arr) / sr)
+        if skip_full_eval:
+            sec_ev = aggregate_section_metrics_from_chunks(chunk_reports, sec_dur_sec, alias_map=alias_map)
+        else:
+            sec_ev = infer_v2.evaluate_chunk_candidate(
+                whisper,
+                sec_arr,
+                sr,
+                " ".join(c["tts_text"] for c in chunk_reports),
+                max_wpm=999.0,
+                measure_pitch=True,
+                alias_map=alias_map,
+            )
+            sec_ev["metrics_source"] = "full_section_asr_pyin"
         sections_report.append({
             "section": s_idx + 1,
             "raw_text": sec_text,
@@ -507,11 +593,19 @@ def process_render_job(
             "char_similarity": sec_ev["char_similarity"],
             "pitch": sec_ev["pitch"],
             "asr_text": sec_ev["asr_text"],
+            "metrics_source": sec_ev["metrics_source"],
             "chunks": chunk_reports,
         })
 
     full_arr = np.concatenate(all_audio_parts) if all_audio_parts else np.zeros(sr, dtype=np.float32)
-    full_pitch = infer_v2.measure_pitch_arr(full_arr, sr)
+    full_dur_sec = float(len(full_arr) / sr)
+    all_chunk_metas = [c for s in sections_report for c in s["chunks"]]
+    if skip_full_eval:
+        full_pitch = aggregate_overall_pitch_from_chunks(all_chunk_metas, full_dur_sec)
+    elif len(sections_report) == 1:
+        full_pitch = dict(sections_report[0]["pitch"], duration_sec=round(full_dur_sec, 2))
+    else:
+        full_pitch = infer_v2.measure_pitch_arr(full_arr, sr)
     total_dur = full_pitch["duration_sec"]
     clean_words_text = re.sub(
         r"\[jeda:\s*[0-9]+(?:\.[0-9]+)?\s*\]|\[/?(?:tenang|narator|tegas|pelan)\]",
@@ -521,7 +615,6 @@ def process_render_job(
     )
     total_words = len(infer_v2.eval_norm(clean_words_text, alias_map).split())
     overall_wpm = round((total_words / total_dur) * 60.0, 1) if total_dur else 0.0
-    all_chunk_metas = [c for s in sections_report for c in s["chunks"]]
     mean_chunk_w = round(float(np.mean([c["word_similarity"] for c in all_chunk_metas])), 4) if all_chunk_metas else 1.0
     mean_chunk_c = round(float(np.mean([c["char_similarity"] for c in all_chunk_metas])), 4) if all_chunk_metas else 1.0
     mean_sec_w = round(float(np.mean([s["word_similarity"] for s in sections_report])), 4) if sections_report else 1.0
@@ -544,6 +637,12 @@ def process_render_job(
         drive_copy_sec = round(time.monotonic() - td0, 3)
 
     total_job_sec = round(time.monotonic() - t_job0, 3)
+    plan_cache_r = round(total_plan_cache_sec, 3)
+    synth_r = round(total_synth_sec, 3)
+    asr_r = round(total_asr_sec, 3)
+    pitch_io_r = round(total_pitch_io_sec, 3)
+    named_sum = plan_cache_r + synth_r + asr_r + pitch_io_r + seam_check_sec + concat_export_sec + drive_copy_sec
+    unaccounted_sec = round(max(0.0, total_job_sec - named_sum), 3)
     report = {
         "job_id": job_id,
         "job_name": basename,
@@ -554,6 +653,8 @@ def process_render_job(
         "gpu_info": gpu_info,
         "egress_info": egress_info,
         "partial_mode": partial and (not force_full),
+        "full_audio_eval_skipped": skip_full_eval,
+        "worker_poll_interval_sec": POLL_INTERVAL_SEC,
         "cache_hits": cache_hits,
         "cache_misses": cache_misses,
         "seam_checks": seam_checks,
@@ -579,13 +680,19 @@ def process_render_job(
             "fast_mp3_bytes": mp3_bytes,
         },
         "timing_breakdown_sec": {
-            "chunk_synth_sec": round(total_synth_sec, 3),
-            "asr_eval_sec": round(total_asr_sec, 3),
+            "worker_queue_wait_sec": worker_queue_wait_sec,
+            "plan_and_cache_load_sec": plan_cache_r,
+            "chunk_synth_sec": synth_r,
+            "asr_eval_sec": asr_r,
+            "chunk_pitch_cache_write_sec": pitch_io_r,
             "seam_check_sec": seam_check_sec,
             "concat_export_sec": concat_export_sec,
             "drive_copy_sec": drive_copy_sec,
+            "unaccounted_sec": unaccounted_sec,
             "total_job_sec": total_job_sec,
         },
+        "worker_started_ts": round(wall_start_ts, 3),
+        "worker_finished_ts": round(time.time(), 3),
         "finished_at_wib": now_wib(),
         "sections": sections_report,
     }
@@ -761,6 +868,7 @@ def main() -> int:
     cache_store = cc.ChunkCacheStore(CACHE_DIR)
     jobs_completed = 0
     last_activity = time.monotonic()
+    last_idle_state_write = time.monotonic()
     print(f"WORKER_READY model={model_identity} init_sec={startup['total_worker_init_sec']}", flush=True)
     _write_state("READY", jobs_completed=jobs_completed, idle_sec=0.0)
 
@@ -779,8 +887,10 @@ def main() -> int:
 
         pending_files = sorted(PENDING_DIR.glob("*.json"))
         if not pending_files:
-            _write_state("READY", jobs_completed=jobs_completed, idle_sec=round(idle, 1))
-            time.sleep(0.5)
+            if (now_m - last_idle_state_write) >= IDLE_STATE_WRITE_INTERVAL_SEC:
+                _write_state("READY", jobs_completed=jobs_completed, idle_sec=round(idle, 1))
+                last_idle_state_write = now_m
+            time.sleep(POLL_INTERVAL_SEC)
             continue
 
         jf = pending_files[0]
