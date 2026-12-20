@@ -1,0 +1,993 @@
+{
+  "generated_at": "2026-12-20 WIB",
+  "base_commit": "56b1462",
+  "model_target": "/content/drive/MyDrive/beng-voice/models/beng_t3_v4.safetensors",
+  "ccu_ledger": {
+    "ccu_initial_before_all": 602.06,
+    "ccu_final_verified": 600.74,
+    "total_ccu_used_all_sessions": 1.32,
+    "final_usage_rate": "0.00/hr",
+    "final_active_sessions": 0,
+    "sessions": [
+      {
+        "session": "bvbench2026",
+        "note": "timeout internal drive.mount 120s (human=127.84s)",
+        "ccu_before": 602.06,
+        "ccu_after": 602.04,
+        "ccu_used": 0.02,
+        "active_min": 3.98
+      },
+      {
+        "session": "bvbench2026b",
+        "note": "bug stdout subprocess di Jupyter kernel",
+        "ccu_before": 602.04,
+        "ccu_after": 602.04,
+        "ccu_used": 0.0,
+        "active_min": 3.11
+      },
+      {
+        "session": "bvbench2026c",
+        "note": "bug repo_id faster-whisper Systran->download_model",
+        "ccu_before": 602.04,
+        "ccu_after": 601.94,
+        "ccu_used": 0.1,
+        "active_min": 6.12
+      },
+      {
+        "session": "bvbench2026d",
+        "note": "Tugas 1 + Jalur A + Jalur B + Drive proof (termasuk lag penagihan 0.11 CCU -> 601.46)",
+        "ccu_before": 601.94,
+        "ccu_after_immediate": 601.57,
+        "ccu_after_settled": 601.46,
+        "ccu_used_immediate": 0.37,
+        "ccu_used_settled": 0.48,
+        "active_min": 21.83,
+        "ccu_per_hour_immediate": 1.0171,
+        "ccu_per_hour_settled": 1.3193
+      },
+      {
+        "session": "bvbench2026e",
+        "note": "WebSocket drop saat blocking exec -> diubah ke detached+poll",
+        "ccu_before": 601.46,
+        "ccu_after": 601.4,
+        "ccu_used": 0.06,
+        "active_min": 3.78
+      },
+      {
+        "session": "bvbench2026f",
+        "note": "OAuth 5m deadline auto-stop (verifikasi pagar deadline)",
+        "ccu_before": 601.4,
+        "ccu_after": 601.35,
+        "ccu_used": 0.05,
+        "active_min": 5.3
+      },
+      {
+        "session": "bvbench2026g",
+        "note": "timeout internal drive.mount 120s (human=129.8s) -> melahirkan fix auto-retry remount",
+        "ccu_before": 601.35,
+        "ccu_after": 601.33,
+        "ccu_used": 0.02,
+        "active_min": 2.97
+      },
+      {
+        "session": "bvbench2026h",
+        "note": "Jalur C + Worker Persisten Job #1-#6 + I/O Bench + Auto-Stop 0.00/hr",
+        "ccu_before": 601.33,
+        "ccu_after": 600.74,
+        "ccu_used": 0.59,
+        "active_min": 31.49,
+        "ccu_per_hour": 1.1243
+      }
+    ]
+  },
+  "tugas1_startup_session_d": {
+    "session_meta": {
+      "session": "bvbench2026d",
+      "ccu_before": 601.94,
+      "bundle_bytes": 9878231,
+      "session_requested_wib": "2026-12-20 12:17:06.441 WIB",
+      "session_requested_ts": 1797743826.4418268,
+      "vm_ready_wib": "2026-12-20 12:17:12.721 WIB",
+      "vm_ready_ts": 1797743832.7213004,
+      "vm_boot_sec": 6.28,
+      "vm_env": {
+        "python_version": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+        "nvidia_smi": "Tesla T4, 15360 MiB, 580.82.07",
+        "egress": {
+          "city": "Council Bluffs",
+          "region": "Iowa",
+          "country": "US",
+          "org": "AS396982 Google LLC"
+        },
+        "host_torch": "2.14.1+cu130",
+        "host_cuda_available": true,
+        "host_torch_cuda": "13.0",
+        "host_torchaudio": "2.11.0+cu130",
+        "host_transformers": "5.24.1",
+        "host_numpy": "2.4.6",
+        "has_uv": true,
+        "has_zstd": false,
+        "has_pigz": true,
+        "df_content": "Filesystem      Size  Used Avail Use% Mounted on\noverlay         236G   91M  236G   1% /"
+      },
+      "bundle_upload_start_wib": "2026-12-20 12:17:46.605 WIB",
+      "bundle_upload_start_ts": 1797743866.6049988,
+      "bundle_upload_done_wib": "2026-12-20 12:18:12.904 WIB",
+      "bundle_upload_done_ts": 1797743892.904129,
+      "bundle_upload_sec": 26.3,
+      "bundle_extract_done_wib": "2026-12-20 12:18:16.646 WIB",
+      "bundle_extract_done_ts": 1797743896.6469228,
+      "bundle_extract_sec": 3.74,
+      "upload_rc": 0,
+      "extract_rc": 0,
+      "extract_out": "files=25 refs=['ref-narator.wav', 'ref-natural.wav', 'ref-tegas.wav', 'ref-tenang.wav', 'ref-v4-datar.wav', 'ref-v4-mengalir.wav', 'ref-v4-tanya-jawab-v2.wav', 'ref-v4-tanya-jawab.wav', 'ref-v4-tegas.wav'] missing=['infer_job.json']\nBUNDLE_FAIL"
+    },
+    "drivemount_timing": {
+      "session": "bvbench2026d",
+      "deadline_sec": 300,
+      "drivemount_start_wib": "2026-12-20 12:17:40.438 WIB",
+      "drivemount_start_ts": 1797743860.4386196,
+      "oauth_url_shown_wib": "2026-12-20 12:18:06.267 WIB",
+      "oauth_url_shown_ts": 1797743886.2673624,
+      "oauth_human_done_wib": "2026-12-20 12:19:19.838 WIB",
+      "oauth_human_done_ts": 1797743959.8389878,
+      "drivemount_done_wib": "2026-12-20 12:19:29.551 WIB",
+      "drivemount_done_ts": 1797743969.551244,
+      "status": "mounted",
+      "lines": [
+        "[2026-12-20 12:17:41.862 WIB] [colab] Mounting Google Drive to '/content/drive' on bvbench2026d...",
+        "[2026-12-20 12:17:43.492 WIB] [colab] Intercepted Drive Auth Request. Connecting to https://colab.research.google.com...",
+        "[2026-12-20 12:18:06.267 WIB] [colab] REQUIRED: Google Drive Authorization needed.",
+        "[2026-12-20 12:18:06.267 WIB] Please visit:",
+        "[2026-12-20 12:18:06.267 WIB] https://accounts.google.com/o/oauth2/v2/auth?[REDACTED]",
+        "[2026-12-20 12:18:06.420 WIB] [colab] Opened the authorization page in your default browser.",
+        "[2026-12-20 12:19:19.839 WIB] Press Enter after you have granted access... [colab] Authorizing VM...",
+        "[2026-12-20 12:19:20.229 WIB] [colab] Credentials propagated. Resuming mount...",
+        "[2026-12-20 12:19:29.123 WIB] Mounted at /content/drive"
+      ],
+      "returncode": 0,
+      "mounted": true,
+      "human_wait_sec": 73.57,
+      "machine_pre_oauth_sec": 25.83,
+      "machine_post_oauth_sec": 9.71,
+      "total_wall_sec": 109.11
+    },
+    "worker_startup_timing": {
+      "worker_start_wib": "2026-12-20 12:37:26 WIB",
+      "model_path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v4.safetensors",
+      "idle_timeout_sec": 900,
+      "hard_limit_sec": 3540,
+      "gpu_info": {
+        "raw": "Tesla T4, 15360 MiB, 580.82.07"
+      },
+      "egress_info": {
+        "city": "Council Bluffs",
+        "region": "Iowa",
+        "country": "US",
+        "org": "AS396982 Google LLC"
+      },
+      "chatterbox_load_sec": 27.06,
+      "v4_load_sec": 4.388,
+      "ckpt_info": {
+        "keys_loaded": 292,
+        "missing": 0
+      },
+      "whisper_load_sec": 7.09,
+      "rubberband_used": true,
+      "worker_ready_wib": "2026-12-20 12:38:14 WIB",
+      "total_worker_init_sec": 48.607
+    },
+    "shutdown": {
+      "attempt": 1,
+      "stopped_at_wib": "2026-12-20 12:38:56.092 WIB",
+      "stopped_at_ts": 1797745136.092671,
+      "stop_out": "[colab] Stopping session 'bvbench2026d'...\n[colab] Stopped 1 session(s).",
+      "sessions_text": "[colab] No active sessions found on server.",
+      "usage_text": "Current balance: 601.57 compute units\nUsage rate: 0.00/hr\nActive assignments: 0",
+      "no_sessions": true,
+      "rate_zero": true,
+      "ccu_before": 601.94,
+      "ccu_after": 601.57,
+      "verified": true,
+      "ccu_used": 0.37,
+      "active_sec": 1309.7,
+      "active_min": 21.83,
+      "ccu_per_hour": 1.0171
+    }
+  },
+  "tugas2_benchmark_abc": {
+    "jalur_a": {
+      "path": "A_baseline_venv312",
+      "status": "OK",
+      "pip_total_sec": 80.55,
+      "total_sec": 238.81,
+      "stages": [
+        {
+          "label": "venv_create",
+          "start_wib": "2026-12-20 12:19:51.172 WIB",
+          "end_wib": "2026-12-20 12:19:51.566 WIB",
+          "duration_sec": 0.39
+        },
+        {
+          "label": "pip_setuptools_wheel",
+          "start_wib": "2026-12-20 12:19:51.566 WIB",
+          "end_wib": "2026-12-20 12:19:51.969 WIB",
+          "duration_sec": 0.4
+        },
+        {
+          "label": "pip_chatterbox_and_torch",
+          "start_wib": "2026-12-20 12:19:51.970 WIB",
+          "end_wib": "2026-12-20 12:21:10.002 WIB",
+          "duration_sec": 78.03
+        },
+        {
+          "label": "pip_perth_hf_safetensors",
+          "start_wib": "2026-12-20 12:21:10.002 WIB",
+          "end_wib": "2026-12-20 12:21:10.019 WIB",
+          "duration_sec": 0.02
+        },
+        {
+          "label": "pip_librosa_soundfile",
+          "start_wib": "2026-12-20 12:21:10.019 WIB",
+          "end_wib": "2026-12-20 12:21:10.032 WIB",
+          "duration_sec": 0.01
+        },
+        {
+          "label": "pip_faster_whisper",
+          "start_wib": "2026-12-20 12:21:10.032 WIB",
+          "end_wib": "2026-12-20 12:21:11.896 WIB",
+          "duration_sec": 1.86
+        },
+        {
+          "label": "pip_setuptools_pin",
+          "start_wib": "2026-12-20 12:21:11.896 WIB",
+          "end_wib": "2026-12-20 12:21:12.120 WIB",
+          "duration_sec": 0.22
+        },
+        {
+          "label": "chatterbox_hf_download",
+          "start_wib": "2026-12-20 12:21:12.163 WIB",
+          "end_wib": "2026-12-20 12:21:31.312 WIB",
+          "duration_sec": 19.15
+        },
+        {
+          "label": "v4_drive_read",
+          "start_wib": "2026-12-20 12:21:31.312 WIB",
+          "end_wib": "2026-12-20 12:21:50.892 WIB",
+          "duration_sec": 19.58,
+          "keys": 292
+        },
+        {
+          "label": "whisper_hf_download",
+          "start_wib": "2026-12-20 12:21:50.892 WIB",
+          "end_wib": "2026-12-20 12:22:07.886 WIB",
+          "duration_sec": 16.99
+        },
+        {
+          "label": "model_gpu_load",
+          "start_wib": "2026-12-20 12:22:07.886 WIB",
+          "end_wib": "2026-12-20 12:23:14.767 WIB",
+          "duration_sec": 66.88
+        },
+        {
+          "label": "first_synth",
+          "start_wib": "2026-12-20 12:23:14.767 WIB",
+          "end_wib": "2026-12-20 12:23:47.073 WIB",
+          "duration_sec": 32.31
+        }
+      ],
+      "asr": {
+        "asr_text": "Pagi hari dimulai dengan tenang, agar semua pekerjaan dapat diselesaikan dengan rapi.",
+        "word_similarity": 1.0,
+        "char_similarity": 1.0,
+        "duration_sec": 5.92,
+        "p50_hz": 117.26,
+        "range_semitone": 4.82,
+        "is_clean": true,
+        "flags": []
+      },
+      "versions": {
+        "torch": "2.6.0+cu124",
+        "python": "3.12.3"
+      }
+    },
+    "jalur_b": {
+      "path": "B_system_site_packages",
+      "started_wib": "2026-12-20 12:23:55.586 WIB",
+      "host_versions": {
+        "torch": "2.14.1+cu130",
+        "torchaudio": "2.11.0+cu130",
+        "transformers": "5.24.1",
+        "numpy": "2.4.6",
+        "python": "3.13.18"
+      },
+      "stages": [
+        {
+          "label": "venv_sys_create",
+          "duration_sec": 0.1
+        },
+        {
+          "label": "pip_missing_only",
+          "duration_sec": 75.78
+        }
+      ],
+      "errors": [
+        "Runtime compat error (rc=1):\n0 [00:04<00:33, 26.61it/s]\nSampling:  12%|█▏        | 124/1000 [00:04<00:32, 27.06it/s]\nSampling:  13%|█▎        | 127/1000 [00:05<00:31, 27.29it/s]\nSampling:  13%|█▎        | 130/1000 [00:05<00:31, 27.43it/s]\nSampling:  13%|█▎        | 133/1000 [00:05<00:31, 27.12it/s]\nSampling:  14%|█▎        | 136/1000 [00:05<00:32, 26.92it/s]\nSampling:  14%|█▍        | 139/1000 [00:05<00:32, 26.59it/s]\nSampling:  14%|█▍        | 142/1000 [00:05<00:33, 25.96it/s]\nSampling:  14%|█▍        | 145/1000 [00:05<00:32, 26.41it/s]\nSampling:  15%|█▍        | 148/1000 [00:05<00:31, 26.80it/s]\nSampling:  15%|█▌        | 151/1000 [00:05<00:31, 27.14it/s]\nSampling:  15%|█▌        | 154/1000 [00:06<00:30, 27.56it/s]\nSampling:  15%|█▌        | 154/1000 [00:06<00:33, 25.43it/s]\nTraceback (most recent call last):\n  File \"/content/_probe_b.py\", line 23, in <module>\n    ev = infer_v2.evaluate_chunk_candidate(whisper, proc_arr, sr, \"Pagi hari dimulai dengan tenang agar semua pekerjaan dapat diselesaikan dengan rapi.\", measure_pitch=True)\n  File \"/content/infer_v2.py\", line 345, in evaluate_chunk_candidate\n    hyp = \" \".join(s.text.strip() for s in segs).strip()\n          ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/content/infer_v2.py\", line 345, in <genexpr>\n    hyp = \" \".join(s.text.strip() for s in segs).strip()\n                                           ^^^^\n  File \"/content/venv_sys/lib/python3.13/site-packages/faster_whisper/transcribe.py\", line 1190, in generate_segments\n    encoder_output = self.encode(segment)\n  File \"/content/venv_sys/lib/python3.13/site-packages/faster_whisper/transcribe.py\", line 1400, in encode\n    return self.model.encode(features, to_cpu=to_cpu)\n           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: Library libcublas.so.12 is not found or cannot be loaded\n"
+      ],
+      "status": "FAILED_COMPAT",
+      "total_sec": 176.27,
+      "finished_wib": "2026-12-20 12:26:51.855 WIB"
+    },
+    "jalur_c": {
+      "path": "C_drive_tarball_extract_local",
+      "started_wib": "2026-12-20 13:34:27.341 WIB",
+      "status": "OK",
+      "true_cold_vm_extract": false,
+      "cold_read_probe": {
+        "file": "beng_t3_v1.safetensors",
+        "size_mb": 1015.5,
+        "duration_sec": 15.47,
+        "throughput_mbps": 65.64
+      },
+      "venv_hf_prep_sec": 118.07,
+      "venv312_mb": 6162.2,
+      "hf_cache_mb": 4591.2,
+      "drive_free_gb": 212.72,
+      "compressor": "pigz -1",
+      "pack_sec": 315.18,
+      "tarball_mb": 7049.3,
+      "copy_to_drive_sec": 57.28,
+      "extract_wall_sec": 164.97,
+      "estimated_cold_drive_read_sec": 107.39,
+      "probe": {
+        "load_sec": 83.68,
+        "synth_sec": 32.94,
+        "asr": {
+          "asr_text": "Pagi hari dimulai dengan tenang, agar semua pekerjaan dapat diselesaikan dengan rapi.",
+          "word_similarity": 1.0,
+          "char_similarity": 1.0,
+          "duration_sec": 5.92,
+          "p50_hz": 117.26,
+          "range_semitone": 4.82,
+          "is_clean": true,
+          "flags": []
+        }
+      },
+      "total_bench_sec": 793.67,
+      "finished_wib": "2026-12-20 13:47:41.007 WIB"
+    },
+    "winner": "A_baseline_venv312"
+  },
+  "tugas3_worker_session_h": {
+    "session_meta": {
+      "session": "bvbench2026h",
+      "ccu_before": 601.33,
+      "bundle_bytes": 9878832,
+      "session_requested_wib": "2026-12-20 13:31:58.315 WIB",
+      "session_requested_ts": 1797748318.315288,
+      "vm_ready_wib": "2026-12-20 13:32:04.143 WIB",
+      "vm_ready_ts": 1797748324.1438,
+      "vm_boot_sec": 5.83,
+      "vm_env": {
+        "python_version": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+        "nvidia_smi": "Tesla T4, 15360 MiB, 580.82.07",
+        "egress": {
+          "city": "The Dalles",
+          "region": "Oregon",
+          "country": "US",
+          "org": "AS396982 Google LLC"
+        },
+        "host_torch": "2.14.1+cu130",
+        "host_cuda_available": true,
+        "host_torch_cuda": "13.0",
+        "host_torchaudio": "2.11.0+cu130",
+        "host_transformers": "5.24.1",
+        "host_numpy": "2.4.6",
+        "has_uv": true,
+        "has_zstd": false,
+        "has_pigz": true,
+        "df_content": "Filesystem      Size  Used Avail Use% Mounted on\noverlay         236G   91M  236G   1% /"
+      },
+      "bundle_upload_start_wib": "2026-12-20 13:32:36.609 WIB",
+      "bundle_upload_start_ts": 1797748356.6099005,
+      "bundle_upload_done_wib": "2026-12-20 13:33:13.106 WIB",
+      "bundle_upload_done_ts": 1797748393.1064339,
+      "bundle_upload_sec": 36.5,
+      "bundle_extract_done_wib": "2026-12-20 13:33:16.032 WIB",
+      "bundle_extract_done_ts": 1797748396.032648,
+      "bundle_extract_sec": 2.93,
+      "upload_rc": 0,
+      "extract_rc": 0,
+      "extract_out": "files=25 refs=['ref-narator.wav', 'ref-natural.wav', 'ref-tegas.wav', 'ref-tenang.wav', 'ref-v4-datar.wav', 'ref-v4-mengalir.wav', 'ref-v4-tanya-jawab-v2.wav', 'ref-v4-tanya-jawab.wav', 'ref-v4-tegas.wav'] missing=['infer_job.json']\nBUNDLE_FAIL"
+    },
+    "drivemount_timing": {
+      "session": "bvbench2026h",
+      "deadline_sec": 300,
+      "drivemount_start_wib": "2026-12-20 13:32:30.437 WIB",
+      "drivemount_start_ts": 1797748350.437426,
+      "oauth_url_shown_wib": "2026-12-20 13:32:34.838 WIB",
+      "oauth_url_shown_ts": 1797748354.8389332,
+      "oauth_human_done_wib": "2026-12-20 13:34:05.207 WIB",
+      "oauth_human_done_ts": 1797748445.207371,
+      "drivemount_done_wib": "2026-12-20 13:34:15.898 WIB",
+      "drivemount_done_ts": 1797748455.898997,
+      "status": "mounted",
+      "lines": [
+        "[2026-12-20 13:32:31.773 WIB] [colab] Mounting Google Drive to '/content/drive' on bvbench2026h...",
+        "[2026-12-20 13:32:33.367 WIB] [colab] Intercepted Drive Auth Request. Connecting to https://colab.research.google.com...",
+        "[2026-12-20 13:32:34.838 WIB] [colab] REQUIRED: Google Drive Authorization needed.",
+        "[2026-12-20 13:32:34.838 WIB] Please visit:",
+        "[2026-12-20 13:32:34.838 WIB] https://accounts.google.com/o/oauth2/v2/auth?[REDACTED]",
+        "[2026-12-20 13:32:34.964 WIB] [colab] Opened the authorization page in your default browser.",
+        "[2026-12-20 13:34:05.207 WIB] Press Enter after you have granted access... [colab] Authorizing VM...",
+        "[2026-12-20 13:34:05.591 WIB] [colab] Credentials propagated. Resuming mount...",
+        "[2026-12-20 13:34:15.460 WIB] Mounted at /content/drive"
+      ],
+      "returncode": 0,
+      "mounted": true,
+      "human_wait_sec": 90.37,
+      "machine_pre_oauth_sec": 4.4,
+      "machine_post_oauth_sec": 10.69,
+      "total_wall_sec": 105.46
+    },
+    "worker_startup_timing": {
+      "worker_start_wib": "2026-12-20 13:48:52 WIB",
+      "model_path": "/content/drive/MyDrive/beng-voice/models/beng_t3_v4.safetensors",
+      "idle_timeout_sec": 900,
+      "hard_limit_sec": 3540,
+      "gpu_info": {
+        "raw": "Tesla T4, 15360 MiB, 580.82.07"
+      },
+      "egress_info": {
+        "city": "The Dalles",
+        "region": "Oregon",
+        "country": "US",
+        "org": "AS396982 Google LLC"
+      },
+      "chatterbox_load_sec": 27.201,
+      "v4_load_sec": 4.372,
+      "ckpt_info": {
+        "keys_loaded": 292,
+        "missing": 0
+      },
+      "whisper_load_sec": 7.081,
+      "rubberband_used": true,
+      "worker_ready_wib": "2026-12-20 13:49:39 WIB",
+      "total_worker_init_sec": 46.222
+    },
+    "jobs_summary": {
+      "session": "bvbench2026h",
+      "jobs": [
+        {
+          "job_id": "job1_pendek",
+          "sent_wib": "2026-12-20 13:49:34.220 WIB",
+          "upload_job_sec": 2.29,
+          "remote_exec_sec": 25.82,
+          "download_mp3_sec": 2.16,
+          "download_all_sec": 6.39,
+          "send_to_mp3_local_sec": 30.27,
+          "send_to_all_local_sec": 34.5,
+          "remote_outputs": {
+            "raw_wav": "/content/out_worker/job1_pendek/uji_pendek_narator_hidup_v4_raw.wav",
+            "fast_mp3": "/content/out_worker/job1_pendek/uji_pendek_narator_hidup_v4_128k.mp3",
+            "report_json": "/content/out_worker/job1_pendek/uji_pendek_narator_hidup_v4_report.json",
+            "fast_mp3_bytes": 169773
+          },
+          "local_wav": "C:\\Users\\NOMENA\\.gemini\\antigravity\\brain\\f09737c9-716b-4a7c-a6b9-6e5c22f0f148\\scratch\\worker_downloads\\job1_pendek\\uji_pendek_narator_hidup_v4_raw.wav",
+          "local_mp3": "C:\\Users\\NOMENA\\.gemini\\antigravity\\brain\\f09737c9-716b-4a7c-a6b9-6e5c22f0f148\\scratch\\worker_downloads\\job1_pendek\\uji_pendek_narator_hidup_v4_128k.mp3",
+          "timing_breakdown_sec": {
+            "chunk_synth_sec": 19.582,
+            "asr_eval_sec": 1.355,
+            "seam_check_sec": 0.0,
+            "concat_export_sec": 2.606,
+            "drive_copy_sec": 0.0,
+            "total_job_sec": 24.494
+          },
+          "total_duration_sec": 10.55,
+          "total_words": 21,
+          "mean_chunk_word_similarity": 1.0,
+          "mean_chunk_char_similarity": 1.0,
+          "total_attempts_paid": 3,
+          "needs_review_count": 0,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "seam_checks": [],
+          "neighbor_rerendered": [],
+          "mastering": null
+        },
+        {
+          "job_id": "job2_dialogA_artikel",
+          "sent_wib": "2026-12-20 13:50:08.719 WIB",
+          "upload_job_sec": 2.28,
+          "remote_exec_sec": 157.58,
+          "download_mp3_sec": 3.54,
+          "download_all_sec": 12.01,
+          "send_to_mp3_local_sec": 163.4,
+          "send_to_all_local_sec": 171.86,
+          "remote_outputs": {
+            "raw_wav": "/content/out_worker/job2_dialogA_artikel/audisi_dialogA_artikel_narator_hidup_v4_raw.wav",
+            "fast_mp3": "/content/out_worker/job2_dialogA_artikel/audisi_dialogA_artikel_narator_hidup_v4_128k.mp3",
+            "report_json": "/content/out_worker/job2_dialogA_artikel/audisi_dialogA_artikel_narator_hidup_v4_report.json",
+            "fast_mp3_bytes": 923181
+          },
+          "local_wav": "C:\\Users\\NOMENA\\.gemini\\antigravity\\brain\\f09737c9-716b-4a7c-a6b9-6e5c22f0f148\\scratch\\worker_downloads\\job2_dialogA\\audisi_dialogA_artikel_narator_hidup_v4_raw.wav",
+          "local_mp3": "C:\\Users\\NOMENA\\.gemini\\antigravity\\brain\\f09737c9-716b-4a7c-a6b9-6e5c22f0f148\\scratch\\worker_downloads\\job2_dialogA\\audisi_dialogA_artikel_narator_hidup_v4_128k.mp3",
+          "timing_breakdown_sec": {
+            "chunk_synth_sec": 130.67,
+            "asr_eval_sec": 7.777,
+            "seam_check_sec": 0.0,
+            "concat_export_sec": 11.131,
+            "drive_copy_sec": 0.0,
+            "total_job_sec": 153.59
+          },
+          "total_duration_sec": 57.63,
+          "total_words": 112,
+          "mean_chunk_word_similarity": 1.0,
+          "mean_chunk_char_similarity": 1.0,
+          "total_attempts_paid": 23,
+          "needs_review_count": 1,
+          "cache_hits": 0,
+          "cache_misses": 11,
+          "seam_checks": [],
+          "neighbor_rerendered": [],
+          "mastering": {
+            "profile": "master_dokumenter_dinamis",
+            "two_pass_used": true,
+            "mastering_sec": 5.69,
+            "duration_sec": 57.63,
+            "bytes": 923181,
+            "flat_factor": 0.0,
+            "peak_db": -2.39,
+            "integrated_lufs": -14.44,
+            "true_peak_dbtp": -2.3,
+            "lra_lu": 2.0,
+            "gates_passed": true,
+            "gate_failures": []
+          }
+        },
+        {
+          "job_id": "job3_dialogB_dialog",
+          "sent_wib": "2026-12-20 13:53:06.273 WIB",
+          "upload_job_sec": 2.73,
+          "remote_exec_sec": 163.95,
+          "download_mp3_sec": 3.04,
+          "download_all_sec": 10.7,
+          "send_to_mp3_local_sec": 169.72,
+          "send_to_all_local_sec": 177.38,
+          "remote_outputs": {
+            "raw_wav": "/content/out_worker/job3_dialogB_dialog/audisi_dialogB_dialog_narator_hidup_v4_raw.wav",
+            "fast_mp3": "/content/out_worker/job3_dialogB_dialog/audisi_dialogB_dialog_narator_hidup_v4_128k.mp3",
+            "report_json": "/content/out_worker/job3_dialogB_dialog/audisi_dialogB_dialog_narator_hidup_v4_report.json",
+            "fast_mp3_bytes": 940461
+          },
+          "local_wav": "C:\\Users\\NOMENA\\.gemini\\antigravity\\brain\\f09737c9-716b-4a7c-a6b9-6e5c22f0f148\\scratch\\worker_downloads\\job3_dialogB\\audisi_dialogB_dialog_narator_hidup_v4_raw.wav",
+          "local_mp3": "C:\\Users\\NOMENA\\.gemini\\antigravity\\brain\\f09737c9-716b-4a7c-a6b9-6e5c22f0f148\\scratch\\worker_downloads\\job3_dialogB\\audisi_dialogB_dialog_narator_hidup_v4_128k.mp3",
+          "timing_breakdown_sec": {
+            "chunk_synth_sec": 132.084,
+            "asr_eval_sec": 11.375,
+            "seam_check_sec": 0.0,
+            "concat_export_sec": 11.715,
+            "drive_copy_sec": 0.0,
+            "total_job_sec": 158.945
+          },
+          "total_duration_sec": 58.73,
+          "total_words": 99,
+          "mean_chunk_word_similarity": 0.9921,
+          "mean_chunk_char_similarity": 0.9986,
+          "total_attempts_paid": 36,
+          "needs_review_count": 4,
+          "cache_hits": 0,
+          "cache_misses": 18,
+          "seam_checks": [],
+          "neighbor_rerendered": [],
+          "mastering": {
+            "profile": "master_dokumenter_dinamis",
+            "two_pass_used": true,
+            "mastering_sec": 5.81,
+            "duration_sec": 58.73,
+            "bytes": 940461,
+            "flat_factor": 0.0,
+            "peak_db": -2.14,
+            "integrated_lufs": -14.44,
+            "true_peak_dbtp": -2.0,
+            "lra_lu": 2.2,
+            "gates_passed": true,
+            "gate_failures": []
+          }
+        },
+        {
+          "job_id": "job4_panjang130",
+          "sent_wib": "2026-12-20 13:56:09.467 WIB",
+          "upload_job_sec": 2.72,
+          "remote_exec_sec": 194.0,
+          "download_mp3_sec": 2.88,
+          "download_all_sec": 10.55,
+          "send_to_mp3_local_sec": 199.6,
+          "send_to_all_local_sec": 207.27,
+          "remote_outputs": {
+            "raw_wav": "/content/out_worker/job4_panjang130/uji_panjang130_narator_hidup_v4_raw.wav",
+            "fast_mp3": "/content/out_worker/job4_panjang130/uji_panjang130_narator_hidup_v4_128k.mp3",
+            "report_json": "/content/out_worker/job4_panjang130/uji_panjang130_narator_hidup_v4_report.json",
+            "fast_mp3_bytes": 1172397
+          },
+          "local_wav": "C:\\Users\\NOMENA\\.gemini\\antigravity\\brain\\f09737c9-716b-4a7c-a6b9-6e5c22f0f148\\scratch\\worker_downloads\\job4_panjang130\\uji_panjang130_narator_hidup_v4_raw.wav",
+          "local_mp3": "C:\\Users\\NOMENA\\.gemini\\antigravity\\brain\\f09737c9-716b-4a7c-a6b9-6e5c22f0f148\\scratch\\worker_downloads\\job4_panjang130\\uji_panjang130_narator_hidup_v4_128k.mp3",
+          "timing_breakdown_sec": {
+            "chunk_synth_sec": 159.19,
+            "asr_eval_sec": 10.784,
+            "seam_check_sec": 0.0,
+            "concat_export_sec": 13.845,
+            "drive_copy_sec": 0.0,
+            "total_job_sec": 188.833
+          },
+          "total_duration_sec": 73.21,
+          "total_words": 133,
+          "mean_chunk_word_similarity": 0.9917,
+          "mean_chunk_char_similarity": 0.9986,
+          "total_attempts_paid": 32,
+          "needs_review_count": 2,
+          "cache_hits": 0,
+          "cache_misses": 15,
+          "seam_checks": [],
+          "neighbor_rerendered": [],
+          "mastering": null
+        },
+        {
+          "job_id": "job5_parsial_edit2",
+          "sent_wib": "2026-12-20 13:59:36.737 WIB",
+          "upload_job_sec": 1.93,
+          "remote_exec_sec": 46.32,
+          "download_mp3_sec": 3.59,
+          "download_all_sec": 12.23,
+          "send_to_mp3_local_sec": 51.84,
+          "send_to_all_local_sec": 60.48,
+          "remote_outputs": {
+            "raw_wav": "/content/out_worker/job5_parsial_edit2/audisi_dialogA_edit2_narator_hidup_v4_raw.wav",
+            "fast_mp3": "/content/out_worker/job5_parsial_edit2/audisi_dialogA_edit2_narator_hidup_v4_128k.mp3",
+            "report_json": "/content/out_worker/job5_parsial_edit2/audisi_dialogA_edit2_narator_hidup_v4_report.json",
+            "fast_mp3_bytes": 924333
+          },
+          "local_wav": "C:\\Users\\NOMENA\\.gemini\\antigravity\\brain\\f09737c9-716b-4a7c-a6b9-6e5c22f0f148\\scratch\\worker_downloads\\job5_parsial_edit2\\audisi_dialogA_edit2_narator_hidup_v4_raw.wav",
+          "local_mp3": "C:\\Users\\NOMENA\\.gemini\\antigravity\\brain\\f09737c9-716b-4a7c-a6b9-6e5c22f0f148\\scratch\\worker_downloads\\job5_parsial_edit2\\audisi_dialogA_edit2_narator_hidup_v4_128k.mp3",
+          "timing_breakdown_sec": {
+            "chunk_synth_sec": 29.899,
+            "asr_eval_sec": 1.99,
+            "seam_check_sec": 0.0,
+            "concat_export_sec": 10.752,
+            "drive_copy_sec": 0.0,
+            "total_job_sec": 43.304
+          },
+          "total_duration_sec": 57.71,
+          "total_words": 112,
+          "mean_chunk_word_similarity": 1.0,
+          "mean_chunk_char_similarity": 1.0,
+          "total_attempts_paid": 6,
+          "needs_review_count": 1,
+          "cache_hits": 9,
+          "cache_misses": 2,
+          "seam_checks": [
+            {
+              "new_global_idx": 1,
+              "neighbor_global_idx": 0,
+              "jump": false,
+              "pitch_delta_st": 0.2,
+              "rms_delta_db": 0.26,
+              "reasons": []
+            },
+            {
+              "new_global_idx": 1,
+              "neighbor_global_idx": 2,
+              "jump": false,
+              "pitch_delta_st": 1.9,
+              "rms_delta_db": 0.13,
+              "reasons": []
+            },
+            {
+              "new_global_idx": 7,
+              "neighbor_global_idx": 6,
+              "jump": false,
+              "pitch_delta_st": 1.5,
+              "rms_delta_db": 0.07,
+              "reasons": []
+            },
+            {
+              "new_global_idx": 7,
+              "neighbor_global_idx": 8,
+              "jump": false,
+              "pitch_delta_st": 0.6,
+              "rms_delta_db": 0.55,
+              "reasons": []
+            }
+          ],
+          "neighbor_rerendered": [],
+          "mastering": null
+        },
+        {
+          "job_id": "job6_audisi_4preset",
+          "sent_wib": "2026-12-20 14:00:37.222 WIB",
+          "upload_job_sec": 1.97,
+          "remote_exec_sec": 57.55,
+          "download_mp3_sec": 2.47,
+          "download_all_sec": 9.46,
+          "send_to_mp3_local_sec": 61.98,
+          "send_to_all_local_sec": 68.98,
+          "remote_outputs": {
+            "raw_wav": "/content/out_worker/job6_audisi_4preset/audisi_4preset_sederhana_raw.wav",
+            "fast_mp3": "/content/out_worker/job6_audisi_4preset/audisi_4preset_sederhana_128k.mp3",
+            "report_json": "/content/out_worker/job6_audisi_4preset/audisi_4preset_sederhana_report.json"
+          },
+          "local_wav": "C:\\Users\\NOMENA\\.gemini\\antigravity\\brain\\f09737c9-716b-4a7c-a6b9-6e5c22f0f148\\scratch\\worker_downloads\\job6_audisi_4preset\\audisi_4preset_sederhana_raw.wav",
+          "local_mp3": "C:\\Users\\NOMENA\\.gemini\\antigravity\\brain\\f09737c9-716b-4a7c-a6b9-6e5c22f0f148\\scratch\\worker_downloads\\job6_audisi_4preset\\audisi_4preset_sederhana_128k.mp3",
+          "timing_breakdown_sec": null,
+          "total_duration_sec": null,
+          "total_words": null,
+          "mean_chunk_word_similarity": null,
+          "mean_chunk_char_similarity": null,
+          "total_attempts_paid": null,
+          "needs_review_count": null,
+          "cache_hits": null,
+          "cache_misses": null,
+          "seam_checks": null,
+          "neighbor_rerendered": null,
+          "mastering": {
+            "profile": "master_dokumenter_dinamis",
+            "two_pass_used": true,
+            "mastering_sec": 4.9,
+            "duration_sec": 40.34,
+            "bytes": 646317,
+            "flat_factor": 0.0,
+            "peak_db": -1.85,
+            "integrated_lufs": -14.6,
+            "true_peak_dbtp": -1.74,
+            "lra_lu": 2.6,
+            "gates_passed": true,
+            "gate_failures": []
+          }
+        }
+      ],
+      "notes": []
+    },
+    "shutdown": {
+      "attempt": 1,
+      "stopped_at_wib": "2026-12-20 14:03:27.470 WIB",
+      "stopped_at_ts": 1797750207.4707725,
+      "stop_out": "[colab] Stopping session 'bvbench2026h'...\n[colab] Stopped 1 session(s).",
+      "sessions_text": "[colab] No active sessions found on server.",
+      "usage_text": "Current balance: 600.74 compute units\nUsage rate: 0.00/hr\nActive assignments: 0",
+      "no_sessions": true,
+      "rate_zero": true,
+      "ccu_before": 601.33,
+      "ccu_after": 600.74,
+      "verified": true,
+      "ccu_used": 0.59,
+      "active_sec": 1889.2,
+      "active_min": 31.49,
+      "ccu_per_hour": 1.1243
+    }
+  },
+  "tugas4_drive_and_io": {
+    "drive_proof": {
+      "checked_wib": "2026-12-20 12:19:40 WIB",
+      "v4_exists": true,
+      "v4_size_bytes": 1064843376,
+      "models_dir_count": 5,
+      "folder_a_ok": true,
+      "folder_b_ok": true,
+      "folder_a_path": "/content/drive/MyDrive/beng-voice/tests/oauth_proof_dirA",
+      "folder_b_path": "/content/drive/MyDrive/beng-voice/tests/oauth_proof_dirB",
+      "second_drivemount_rc": 0,
+      "second_drivemount_out": "[colab] Mounting Google Drive to '/content/drive' on bvbench2026d...\n\n[colab] Intercepted Drive Auth Request. Connecting to https://colab.research.google.com...\n[colab] Authorizing VM...\n[colab] Credentials propagated. Resuming mount...\nDrive already mounted at /content/drive; to attempt to forcibly remount, call drive.mount(\"/content/drive\", force_remount=True).",
+      "second_drivemount_no_oauth": true
+    },
+    "io_bench": {
+      "wav_bytes": 2766292,
+      "mp3_bytes": 923181,
+      "direct_drive_fuse_sec": [
+        0.017,
+        0.016,
+        0.017
+      ],
+      "direct_drive_fuse_mean": 0.017,
+      "local_write_sec": [
+        0.004,
+        0.004,
+        0.003
+      ],
+      "local_write_mean": 0.004,
+      "local_plus_drive_copy_sec": [
+        0.027,
+        0.027,
+        0.026
+      ],
+      "local_plus_drive_copy_mean": 0.027,
+      "colab_download_wav_mp3_sec": [
+        8.186,
+        7.876,
+        8.501
+      ],
+      "colab_download_wav_mp3_mean": 8.188,
+      "path_b_local_plus_download_mean": 8.192,
+      "path_c_local_drive_plus_download_mean": 8.215
+    }
+  },
+  "tugas5_dialog_summary": {
+    "versi_a": {
+      "job_id": "job2_dialogA_artikel",
+      "preset": "narator_hidup_v4",
+      "model_identity": "beng_t3_v4.safetensors:1064843376",
+      "gpu_info": {
+        "raw": "Tesla T4, 15360 MiB, 580.82.07"
+      },
+      "egress_info": {
+        "city": "The Dalles",
+        "region": "Oregon",
+        "country": "US",
+        "org": "AS396982 Google LLC"
+      },
+      "total_duration_sec": 57.63,
+      "total_words": 112,
+      "overall_wpm": 116.6,
+      "overall_pitch": {
+        "duration_sec": 57.63,
+        "p10_hz": 110.04,
+        "p50_hz": 123.52,
+        "p90_hz": 159.26,
+        "range_semitone": 6.4
+      },
+      "mean_chunk_word_similarity": 1.0,
+      "mean_chunk_char_similarity": 1.0,
+      "total_attempts_paid": 23,
+      "needs_review_count": 1,
+      "mastering": {
+        "profile": "master_dokumenter_dinamis",
+        "two_pass_used": true,
+        "mastering_sec": 5.69,
+        "duration_sec": 57.63,
+        "bytes": 923181,
+        "flat_factor": 0.0,
+        "peak_db": -2.39,
+        "integrated_lufs": -14.44,
+        "true_peak_dbtp": -2.3,
+        "lra_lu": 2.0,
+        "gates_passed": true,
+        "gate_failures": []
+      },
+      "final_mastered_mp3": "audisi_dialogA_artikel_128k.mp3"
+    },
+    "versi_b": {
+      "job_id": "job3_dialogB_dialog",
+      "preset": "narator_hidup_v4",
+      "model_identity": "beng_t3_v4.safetensors:1064843376",
+      "gpu_info": {
+        "raw": "Tesla T4, 15360 MiB, 580.82.07"
+      },
+      "egress_info": {
+        "city": "The Dalles",
+        "region": "Oregon",
+        "country": "US",
+        "org": "AS396982 Google LLC"
+      },
+      "total_duration_sec": 58.73,
+      "total_words": 99,
+      "overall_wpm": 101.1,
+      "overall_pitch": {
+        "duration_sec": 58.73,
+        "p10_hz": 108.78,
+        "p50_hz": 124.23,
+        "p90_hz": 159.26,
+        "range_semitone": 6.6
+      },
+      "mean_chunk_word_similarity": 0.9921,
+      "mean_chunk_char_similarity": 0.9986,
+      "total_attempts_paid": 36,
+      "needs_review_count": 4,
+      "mastering": {
+        "profile": "master_dokumenter_dinamis",
+        "two_pass_used": true,
+        "mastering_sec": 5.81,
+        "duration_sec": 58.73,
+        "bytes": 940461,
+        "flat_factor": 0.0,
+        "peak_db": -2.14,
+        "integrated_lufs": -14.44,
+        "true_peak_dbtp": -2.0,
+        "lra_lu": 2.2,
+        "gates_passed": true,
+        "gate_failures": []
+      },
+      "final_mastered_mp3": "audisi_dialogB_dialog_128k.mp3"
+    }
+  },
+  "tugas6_audition_4preset_summary": {
+    "text": "Selamat pagi, hari ini kita menguji karakter suara pada pengaturan sederhana agar mudah diedit sesuai kebutuhan video.",
+    "elapsed_sec": 52.948,
+    "mastering": {
+      "profile": "master_dokumenter_dinamis",
+      "two_pass_used": true,
+      "mastering_sec": 4.9,
+      "duration_sec": 40.34,
+      "bytes": 646317,
+      "flat_factor": 0.0,
+      "peak_db": -1.85,
+      "integrated_lufs": -14.6,
+      "true_peak_dbtp": -1.74,
+      "lra_lu": 2.6,
+      "gates_passed": true,
+      "gate_failures": []
+    },
+    "presets": [
+      {
+        "preset": "sederhana_narator_hidup",
+        "label": "Narator Hidup",
+        "ref": "bank/ref-tegas.wav",
+        "speed": 1.0,
+        "pitch_semitone": 0.0,
+        "exaggeration": 0.72,
+        "cfg_weight": 0.48,
+        "duration_sec": 9.84,
+        "wpm": 103.7,
+        "p50_hz": 117.26,
+        "rms_db": -21.63,
+        "word_similarity": 1.0,
+        "char_similarity": 1.0,
+        "attempts_paid": 1,
+        "needs_review": false,
+        "dsp_method": "identity"
+      },
+      {
+        "preset": "sederhana_tenang",
+        "label": "Tenang",
+        "ref": "bank/ref-tenang.wav",
+        "speed": 1.0,
+        "pitch_semitone": 0.0,
+        "exaggeration": 0.35,
+        "cfg_weight": 0.35,
+        "duration_sec": 9.04,
+        "wpm": 112.8,
+        "p50_hz": 107.53,
+        "rms_db": -23.34,
+        "word_similarity": 1.0,
+        "char_similarity": 1.0,
+        "attempts_paid": 2,
+        "needs_review": false,
+        "dsp_method": "identity"
+      },
+      {
+        "preset": "sederhana_tegas",
+        "label": "Tegas",
+        "ref": "bank/ref-v4-tegas.wav",
+        "speed": 1.0,
+        "pitch_semitone": 0.0,
+        "exaggeration": 0.76,
+        "cfg_weight": 0.56,
+        "duration_sec": 8.52,
+        "wpm": 119.7,
+        "p50_hz": 113.26,
+        "rms_db": -21.46,
+        "word_similarity": 1.0,
+        "char_similarity": 1.0,
+        "attempts_paid": 1,
+        "needs_review": false,
+        "dsp_method": "identity"
+      },
+      {
+        "preset": "sederhana_tanya_jawab",
+        "label": "Tanya-Jawab",
+        "ref": "bank/ref-v4-tanya-jawab.wav",
+        "speed": 1.0,
+        "pitch_semitone": 0.0,
+        "exaggeration": 0.68,
+        "cfg_weight": 0.52,
+        "duration_sec": 8.44,
+        "wpm": 120.9,
+        "p50_hz": 119.31,
+        "rms_db": -22.3,
+        "word_similarity": 1.0,
+        "char_similarity": 1.0,
+        "attempts_paid": 1,
+        "needs_review": false,
+        "dsp_method": "identity"
+      }
+    ]
+  }
+}
