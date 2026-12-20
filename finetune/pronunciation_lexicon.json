@@ -133,6 +133,7 @@
     "token": "tokén",
     "prompt": "prom",
     "chunk": "cang",
+    "charger": "carjer",
     "Rp": "rupiah",
     "2026": "duaribu duapuluh enam",
     "2027": "duaribu duapuluh tujuh",
@@ -237,7 +238,8 @@
     "o aut": "oauth",
     "wai fai": "wifi",
     "el yu ef es": "lufs",
-    "si si yu": "ccu"
+    "si si yu": "ccu",
+    "carjer": "charger"
   },
   "ambiguous_conventions": [
     {

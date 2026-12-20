@@ -366,12 +366,15 @@ def audit_script(
     text: str,
     lexicon_path: Path | str | None = None,
     preset: dict[str, Any] | None = None,
+    etaling_path: Path | str | None = None,
 ) -> dict[str, Any]:
     """Run 0-CCU pre-render script audit (red blockers, yellow warnings, green ready)."""
     lex = load_lexicon(lexicon_path)
     rules = lex.get("punctuation_rules", {})
     split_max_words = int(rules.get("split_max_words", 20))
-    etaling_words = set((load_etaling_lexicon().get("exact_words") or {}).keys())
+    resolved_etaling = _resolve_etaling_path(lexicon_path, etaling_path)
+    etaling_data = load_etaling_lexicon(resolved_etaling)
+    etaling_words = set((etaling_data.get("exact_words") or {}).keys()) | set((etaling_data.get("homographs") or {}).keys())
     known_words_lower = {k.lower() for k in (lex.get("word_replacements") or {}).keys()}
     known_phrases_lower = " ".join((lex.get("phrase_replacements") or {}).keys()).lower()
 
@@ -415,7 +418,7 @@ def audit_script(
             })
 
     # 4. Split & inspect normalized chunks
-    chunks = split_script_chunks(text, lexicon_path, preset=preset) if (text or "").strip() else []
+    chunks = split_script_chunks(text, lexicon_path, preset=preset, etaling_path=resolved_etaling) if (text or "").strip() else []
     total_words = sum(c["word_count"] for c in chunks)
     total_pause = sum(float(c.get("recommended_pause", 0.0)) for c in chunks)
 
@@ -470,7 +473,7 @@ def audit_script(
             "message": f"{len(unknown_terms)} istilah/singkatan belum tercatat di kamus: {', '.join(unknown_terms[:10])}",
         })
 
-    # 6. Informational ambiguous conventions (for Beng's ear decision)
+    # 6. Informational ambiguous conventions & unmatched homographs (yellow warning in pre-audit)
     for conv in (lex.get("ambiguous_conventions") or []):
         pat = conv.get("pattern")
         if pat and re.search(pat, stripped_tags):
@@ -480,6 +483,16 @@ def audit_script(
                 "default_behavior": conv.get("default_behavior", ""),
                 "alternative": conv.get("alternative", ""),
             })
+
+    unmatched_homographs = find_unmatched_homographs(stripped_tags, resolved_etaling)
+    if unmatched_homographs:
+        for h in unmatched_homographs:
+            ambiguous_found.append(h)
+        h_words = [h["id"].replace("homograph_", "") for h in unmatched_homographs]
+        warnings.append({
+            "code": "ambiguous_homograph",
+            "message": f"{len(unmatched_homographs)} homograf tanpa konteks tetangga ±2 (pakai default): {', '.join(h_words[:10])}",
+        })
 
     speed = float((preset or {}).get("speed", 0.98))
     est_wpm = 99.0 * speed
@@ -678,12 +691,48 @@ def _match_case(orig: str, repl: str) -> str:
     return repl
 
 
+def _resolve_etaling_path(lexicon_path: Path | str | None = None, etaling_path: Path | str | None = None) -> Path:
+    if etaling_path is not None:
+        return Path(etaling_path)
+    if lexicon_path is not None:
+        cand = Path(lexicon_path).parent / "etaling_lexicon.json"
+        if cand.exists():
+            return cand
+    return DEFAULT_ETALING
+
+
+def _force_binary_etaling(text: str) -> str:
+    """Ensure TTS output uses only binary e (pepet) / é (taling) and never emits è or ê."""
+    return text.replace("è", "é").replace("È", "É").replace("ê", "e").replace("Ê", "E")
+
+
+def _is_protected_phonetic_phrase(src: str, dst: str) -> bool:
+    """Protect foreign phonetic phrase respellings (e.g. open-source -> open sors), not Indonesian reduplications."""
+    src_low = src.strip().lower()
+    dst_low = dst.strip().lower()
+    if src_low.replace("-", " ") == dst_low:
+        return False
+    if "enggak" in src_low or "nggak" in src_low:
+        return False
+    return True
+
+
+def _is_protected_phonetic_word(src: str) -> bool:
+    """Protect foreign/acronym phonetic word respellings (e.g. router -> ruter, charger -> carjer)."""
+    low = src.strip().lower()
+    if low in _NON_ALIAS_SHORT_ID:
+        return False
+    if low.isdigit():
+        return False
+    return True
+
+
 def load_etaling_lexicon(etaling_path: Path | str | None = None) -> dict[str, Any]:
     path = Path(etaling_path) if etaling_path else DEFAULT_ETALING
     key = str(path.resolve()) if path.exists() else str(path)
     if key not in _ETALING_CACHE:
         if not path.exists():
-            _ETALING_CACHE[key] = {"exact_words": {}, "possessive_suffixes": ["nya", "ku", "mu", "lah", "kah"]}
+            _ETALING_CACHE[key] = {"exact_words": {}, "homographs": {}, "possessive_suffixes": ["nya", "ku", "mu", "lah", "kah"]}
         else:
             _ETALING_CACHE[key] = json.loads(path.read_text(encoding="utf-8"))
     return _ETALING_CACHE[key]
@@ -697,31 +746,212 @@ def _match_case_exact(orig: str, repl: str) -> str:
     return repl
 
 
-def apply_etaling_marks(text: str, etaling_path: Path | str | None = None) -> str:
-    """Annotate confirmed Indonesian e-taling words with explicit 'é'/'É' tokens for Chatterbox."""
+_TOKEN_SCAN_RE = re.compile(r"__BV(?:TAG|LEX)\d+__|[A-Za-zÀ-ÿ]+")
+_LEX_PLACEHOLDER_RE = re.compile(r"^__BVLEX(\d+)__$")
+_TAG_PLACEHOLDER_RE = re.compile(r"^__BVTAG(\d+)__$")
+
+
+def _expand_context_words(tok: str, protected_lex: list[str] | None) -> list[str]:
+    if _TAG_PLACEHOLDER_RE.match(tok):
+        return []
+    m_lex = _LEX_PLACEHOLDER_RE.match(tok)
+    if m_lex and protected_lex is not None:
+        idx = int(m_lex.group(1))
+        if 0 <= idx < len(protected_lex):
+            return [w.lower() for w in re.findall(r"[A-Za-zÀ-ÿ]+", protected_lex[idx])]
+        return []
+    return [tok.lower()]
+
+
+def _neighbor_window_words(
+    tokens: list[str],
+    pos: int,
+    window: int = 2,
+    protected_lex: list[str] | None = None,
+) -> tuple[list[str], list[str]]:
+    """Collect up to `window` context words immediately to the left and right of token `pos`."""
+    prev_words: list[str] = []
+    i = pos - 1
+    while i >= 0 and len(prev_words) < window:
+        exp = _expand_context_words(tokens[i], protected_lex)
+        for w in reversed(exp):
+            prev_words.append(w)
+            if len(prev_words) >= window:
+                break
+        i -= 1
+
+    next_words: list[str] = []
+    j = pos + 1
+    while j < len(tokens) and len(next_words) < window:
+        exp = _expand_context_words(tokens[j], protected_lex)
+        for w in exp:
+            next_words.append(w)
+            if len(next_words) >= window:
+                break
+        j += 1
+    return prev_words, next_words
+
+
+def resolve_homograph_token(
+    word: str,
+    prev_words: list[str],
+    next_words: list[str],
+    entry: dict[str, Any],
+) -> tuple[str, bool]:
+    """Resolve an Indonesian e-homograph using ±2 neighbor words (layer 2) with domain default fallback (layer 1)."""
+    default_form = _force_binary_etaling(str(entry.get("default", word.lower())))
+    variants: dict[str, list[str]] = entry.get("variants") or {}
+
+    # Distance-weighted neighbor list: (distance, normalized_word)
+    neighbors: list[tuple[int, str]] = []
+    for dist, w in enumerate(prev_words, 1):
+        neighbors.append((dist, w.replace("é", "e").replace("è", "e").replace("ê", "e")))
+    for dist, w in enumerate(next_words, 1):
+        neighbors.append((dist, w.replace("é", "e").replace("è", "e").replace("ê", "e")))
+
+    # Optional capital cue (e.g. 'Serang' capitalized near Banten/kota/di/ke)
+    cap_cue = entry.get("capital_cue")
+    cap_cues_words = {c.lower() for c in (entry.get("capital_cue_neighbors") or [])}
+    if cap_cue and word and word[0].isupper() and any(nw in cap_cues_words for _, nw in neighbors):
+        return _force_binary_etaling(str(cap_cue)), True
+
+    best_form: str | None = None
+    best_score = (-1, -99)  # (match_count, -min_distance)
+    for form, cues in variants.items():
+        cue_set = {c.lower() for c in cues}
+        matched_dists = [dist for dist, nw in neighbors if nw in cue_set]
+        if matched_dists:
+            score = (len(matched_dists), -min(matched_dists))
+            if score > best_score:
+                best_score = score
+                best_form = _force_binary_etaling(form)
+
+    if best_form is not None:
+        return best_form, True
+    return default_form, False
+
+
+def find_unmatched_homographs(
+    text: str,
+    etaling_path: Path | str | None = None,
+    protected_lex: list[str] | None = None,
+) -> list[dict[str, str]]:
+    """Return ambiguous_conventions entries for homographs in text that did not match ±2 neighbor rules."""
+    data = load_etaling_lexicon(etaling_path)
+    homographs: dict[str, dict[str, Any]] = data.get("homographs") or {}
+    exact: dict[str, str] = data.get("exact_words") or {}
+    suffixes: list[str] = data.get("possessive_suffixes", ["nya", "ku", "mu", "lah", "kah"])
+    if not homographs:
+        return []
+
+    matches = list(_TOKEN_SCAN_RE.finditer(text))
+    tokens = [m.group(0) for m in matches]
+    seen: set[str] = set()
+    unmatched: list[dict[str, str]] = []
+
+    for idx, tok in enumerate(tokens):
+        if _TAG_PLACEHOLDER_RE.match(tok) or _LEX_PLACEHOLDER_RE.match(tok):
+            continue
+        if any(ch in tok for ch in ("é", "É", "è", "È")):
+            continue
+        low = tok.lower()
+        if "e" not in low:
+            continue
+        hom_key: str | None = None
+        if low in homographs:
+            hom_key = low
+        elif low not in exact:
+            for suf in suffixes:
+                if low.endswith(suf) and len(low) > len(suf) + 1:
+                    stem = low[: -len(suf)]
+                    if stem in homographs:
+                        hom_key = stem
+                        break
+        if hom_key is None or hom_key in seen:
+            continue
+        prev_w, next_w = _neighbor_window_words(tokens, idx, window=2, protected_lex=protected_lex)
+        _, matched = resolve_homograph_token(tok, prev_w, next_w, homographs[hom_key])
+        if not matched:
+            seen.add(hom_key)
+            meta = homographs[hom_key]
+            unmatched.append({
+                "id": f"homograph_{hom_key}",
+                "label": f"Homograf '{hom_key}': {meta.get('label', meta.get('default', hom_key))}",
+                "default_behavior": str(meta.get("default", hom_key)),
+                "alternative": str(meta.get("alternative", "")),
+            })
+    return unmatched
+
+
+def apply_etaling_marks(
+    text: str,
+    etaling_path: Path | str | None = None,
+    protected_lex: list[str] | None = None,
+) -> str:
+    """Annotate confirmed Indonesian e-taling words with binary 'é'/'É' tokens for Chatterbox.
+
+    Precedence: protected placeholders (untouched) > homographs (layer 2 ±2 window, layer 1 default)
+    > explicit exact_words root entries > possessive clitics (nya/ku/mu/lah/kah).
+    """
     data = load_etaling_lexicon(etaling_path)
     exact: dict[str, str] = data.get("exact_words", {})
+    homographs: dict[str, dict[str, Any]] = data.get("homographs", {})
     suffixes: list[str] = data.get("possessive_suffixes", ["nya", "ku", "mu", "lah", "kah"])
-    if not exact:
-        return text
+    if not exact and not homographs:
+        return _force_binary_etaling(text)
 
-    def _repl(m: re.Match) -> str:
+    matches = list(_TOKEN_SCAN_RE.finditer(text))
+    if not matches:
+        return _force_binary_etaling(text)
+    tokens = [m.group(0) for m in matches]
+
+    out_parts: list[str] = []
+    cursor = 0
+    for idx, m in enumerate(matches):
+        out_parts.append(text[cursor : m.start()])
+        cursor = m.end()
         word = m.group(0)
-        if any(ch in word for ch in ("é", "É", "è", "È")):
-            return word
+
+        if _TAG_PLACEHOLDER_RE.match(word) or _LEX_PLACEHOLDER_RE.match(word):
+            out_parts.append(word)
+            continue
+        if any(ch in word for ch in ("é", "É", "è", "È", "ê", "Ê")):
+            out_parts.append(_force_binary_etaling(word))
+            continue
         low = word.lower()
         if "e" not in low:
-            return word
+            out_parts.append(word)
+            continue
+
+        # 1. Contextual homograph resolver (layer 2 ±2 window -> layer 1 domain default)
+        if low in homographs:
+            prev_w, next_w = _neighbor_window_words(tokens, idx, window=2, protected_lex=protected_lex)
+            resolved, _ = resolve_homograph_token(word, prev_w, next_w, homographs[low])
+            out_parts.append(_match_case_exact(word, resolved))
+            continue
+
+        # 2. Explicit root/exact entry ALWAYS beats derived/clitic decomposition
         if low in exact:
-            return _match_case_exact(word, exact[low])
+            out_parts.append(_match_case_exact(word, _force_binary_etaling(exact[low])))
+            continue
+
+        # 3. Existing possessive clitics (nya/ku/mu/lah/kah)
+        replaced: str | None = None
         for suf in suffixes:
             if low.endswith(suf) and len(low) > len(suf) + 1:
                 stem = low[: -len(suf)]
+                if stem in homographs:
+                    prev_w, next_w = _neighbor_window_words(tokens, idx, window=2, protected_lex=protected_lex)
+                    resolved, _ = resolve_homograph_token(word[: -len(suf)], prev_w, next_w, homographs[stem])
+                    replaced = _match_case_exact(word, resolved + suf)
+                    break
                 if stem in exact:
-                    return _match_case_exact(word, exact[stem] + suf)
-        return word
+                    replaced = _match_case_exact(word, _force_binary_etaling(exact[stem]) + suf)
+                    break
+        out_parts.append(replaced if replaced is not None else word)
 
-    return re.sub(r"[A-Za-zÀ-ÿ]+", _repl, text)
+    out_parts.append(text[cursor:])
+    return _force_binary_etaling("".join(out_parts))
 
 
 def normalize_for_tts(
@@ -730,6 +960,7 @@ def normalize_for_tts(
     for_training: bool = False,
     override_word_map: dict[str, str] | None = None,
     apply_etaling: bool = True,
+    etaling_path: Path | str | None = None,
 ) -> str:
     """Normalize Indonesian numbers, units, abbreviations, loanwords, reduplications, and phrasing for Chatterbox T3.
 
@@ -741,11 +972,17 @@ def normalize_for_tts(
 
     # Protect [jeda:X] and style tags from number/punctuation rewriting
     protected_tags: list[str] = []
+    protected_lex: list[str] = []
 
     def _stash_tag(m: re.Match) -> str:
         idx = len(protected_tags)
         protected_tags.append(m.group(0))
         return f" __BVTAG{idx}__ "
+
+    def _stash_lex(val: str) -> str:
+        idx = len(protected_lex)
+        protected_lex.append(_force_binary_etaling(val))
+        return f"__BVLEX{idx}__"
 
     out = _PROTECT_TAG_RE.sub(_stash_tag, out)
 
@@ -754,8 +991,12 @@ def normalize_for_tts(
         phrases = lex.get("phrase_replacements", {})
         for src in sorted(phrases.keys(), key=len, reverse=True):
             dst = phrases[src]
+            protect = _is_protected_phonetic_phrase(src, dst)
             pattern = re.compile(rf"(?<!\w){re.escape(src)}(?!\w)", flags=re.IGNORECASE)
-            out = pattern.sub(lambda m, r=dst: _match_case(m.group(0), r), out)
+            if protect:
+                out = pattern.sub(lambda m, r=dst: _stash_lex(_match_case(m.group(0), r)), out)
+            else:
+                out = pattern.sub(lambda m, r=dst: _match_case(m.group(0), r), out)
 
         # 2. Deterministic number, IP, version, currency, range, decimal & unit normalization
         out = normalize_numbers_and_units(out)
@@ -772,12 +1013,19 @@ def normalize_for_tts(
         if for_training and has_upper:
             continue
         dst = words[src]
+        protect = _is_protected_phonetic_word(src)
         flags = 0 if has_upper else re.IGNORECASE
         pattern = re.compile(rf"(?<!\w){re.escape(src)}(?!\w)", flags=flags)
         if flags == 0:
-            out = pattern.sub(dst, out)
+            if protect:
+                out = pattern.sub(lambda _m, r=dst: _stash_lex(r), out)
+            else:
+                out = pattern.sub(dst, out)
         else:
-            out = pattern.sub(lambda m, r=dst: _match_case(m.group(0), r), out)
+            if protect:
+                out = pattern.sub(lambda m, r=dst: _stash_lex(_match_case(m.group(0), r)), out)
+            else:
+                out = pattern.sub(lambda m, r=dst: _match_case(m.group(0), r), out)
 
     # 4. Expand hyphenated Indonesian reduplications repeatedly (e.g. berbelit-belit -> berbelit belit)
     prev = None
@@ -794,9 +1042,14 @@ def normalize_for_tts(
 
     out = re.sub(r"\s+", " ", out).strip()
     if apply_etaling:
-        etaling_cand = Path(lexicon_path).parent / "etaling_lexicon.json" if lexicon_path else DEFAULT_ETALING
-        out = apply_etaling_marks(out, etaling_cand if etaling_cand.exists() else DEFAULT_ETALING)
-    return out
+        resolved_etaling = _resolve_etaling_path(lexicon_path, etaling_path)
+        out = apply_etaling_marks(out, resolved_etaling, protected_lex=protected_lex)
+
+    # Restore protected phonetic loanword outputs AFTER apply_etaling_marks so they are never overwritten
+    for idx, lex_txt in enumerate(protected_lex):
+        out = out.replace(f"__BVLEX{idx}__", lex_txt)
+
+    return _force_binary_etaling(re.sub(r"\s+", " ", out).strip())
 
 
 def _extract_style_spans(paragraph: str) -> list[tuple[str | None, str]]:
@@ -892,6 +1145,7 @@ def split_script_chunks(
     lexicon_path: Path | str | None = None,
     override_word_map: dict[str, str] | None = None,
     preset: dict[str, Any] | None = None,
+    etaling_path: Path | str | None = None,
 ) -> list[dict[str, Any]]:
     """Split a script into expressive, punctuation-, max-word-, and [jeda:X]-aware chunks ready for T3 synthesis."""
     lex = load_lexicon(lexicon_path)
@@ -922,7 +1176,13 @@ def split_script_chunks(
     chunks: list[dict[str, Any]] = []
     total_segs = len(raw_segments)
     for seg_idx, (orig_sent, is_para_end, explicit_pause_sec, style_override) in enumerate(raw_segments):
-        norm_sent = normalize_for_tts(orig_sent, lexicon_path, for_training=False, override_word_map=override_word_map)
+        norm_sent = normalize_for_tts(
+            orig_sent,
+            lexicon_path,
+            for_training=False,
+            override_word_map=override_word_map,
+            etaling_path=etaling_path,
+        )
         sent_diff = diff_normalized_words(orig_sent, norm_sent)
         sent_tokens = sent_diff["tokens"]
         raw_words = orig_sent.split()
