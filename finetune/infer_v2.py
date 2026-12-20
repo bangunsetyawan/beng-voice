@@ -42,6 +42,7 @@ OUT_DIR = Path("/content/out_infer_v2")
 DRIVE_TESTS_DIR = Path("/content/drive/MyDrive/beng-voice/tests")
 
 NEEDS_REVIEW_WORD_THRESHOLD = 0.95
+DEFAULT_MAX_WPM_AT_1X = 160.0
 
 BANNED_HALLUCINATIONS = (
     "terima kasih telah menonton",
@@ -330,12 +331,76 @@ def synth_raw(model, text: str, ref: str, exag: float, cfg: float, temp: float, 
     return arr
 
 
+def classify_chunk_metrics(
+    target_text: str,
+    hyp_text: str,
+    dur_sec: float,
+    max_gap_sec: float,
+    max_wpm: float = DEFAULT_MAX_WPM_AT_1X,
+    alias_map: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Pure-stdlib candidate classifier: tempo above ceiling is a warning (not retry trigger) once word_sim passes."""
+    ref_n, hyp_n = eval_norm(target_text, alias_map), eval_norm(hyp_text, alias_map)
+    ref_words, hyp_words = ref_n.split(), hyp_n.split()
+
+    char_sim = round(difflib.SequenceMatcher(None, ref_n, hyp_n).ratio(), 4)
+    w_sim = round(word_similarity(ref_n, hyp_n), 4)
+    dur = max(float(dur_sec), 0.01)
+    wpm = round((len(ref_words) / dur) * 60.0, 1) if dur > 0 else 0.0
+    sec_per_word = dur / max(1, len(ref_words))
+
+    has_comma_pause = any(p in target_text for p in (",", ":", ";"))
+    gap_limit = 0.55 if has_comma_pause else 0.42
+
+    hard_flags: list[str] = detect_banned_hallucinations(ref_n, hyp_n)
+    if len(hyp_words) > len(ref_words) + 1:
+        hard_flags.append(f"extra_words:{len(hyp_words)}>{len(ref_words)}+1")
+    if len(hyp_words) < max(1, len(ref_words) - 2):
+        hard_flags.append(f"clipped_words:{len(hyp_words)}<{max(1, len(ref_words)-2)}")
+    if sec_per_word > 1.15:
+        hard_flags.append(f"slow_or_babble:{sec_per_word:.2f}s_per_word")
+    if max_gap_sec > gap_limit:
+        hard_flags.append(f"internal_gap:{max_gap_sec:.2f}s")
+
+    tempo_warnings: list[str] = []
+    if len(ref_words) >= 6 and wpm > max_wpm:
+        tempo_warnings.append(f"rushed_speech:{wpm}wpm>{max_wpm}")
+
+    word_passed = w_sim >= NEEDS_REVIEW_WORD_THRESHOLD
+    flags = list(hard_flags)
+    if tempo_warnings and not word_passed:
+        flags.extend(tempo_warnings)
+
+    return {
+        "asr_text": hyp_text,
+        "char_similarity": char_sim,
+        "word_similarity": w_sim,
+        "wpm": wpm,
+        "sec_per_word": round(sec_per_word, 3),
+        "max_internal_gap_sec": max_gap_sec,
+        "hallucination_flags": flags,
+        "tempo_warnings": tempo_warnings,
+        "is_clean": len(flags) == 0,
+        "ref_word_count": len(ref_words),
+    }
+
+
+def should_accept_chunk_candidate(ev: dict[str, Any], ref_word_count: int | None = None) -> bool:
+    """Accept chunk immediately when free of blocking flags and word/char accuracy meets threshold."""
+    rwc = int(ev.get("ref_word_count", 0)) if ref_word_count is None else int(ref_word_count)
+    return bool(
+        ev.get("is_clean")
+        and float(ev.get("word_similarity", 0.0)) >= NEEDS_REVIEW_WORD_THRESHOLD
+        and (float(ev.get("char_similarity", 0.0)) >= 0.95 or rwc <= 3)
+    )
+
+
 def evaluate_chunk_candidate(
     whisper,
     arr: np.ndarray,
     src_sr: int,
     target_text: str,
-    max_wpm: float = 145.0,
+    max_wpm: float = DEFAULT_MAX_WPM_AT_1X,
     measure_pitch: bool = False,
     alias_map: dict[str, str] | None = None,
 ) -> dict:
@@ -343,46 +408,22 @@ def evaluate_chunk_candidate(
     audio_16k = audio_16k.astype(np.float32)
     segs, _ = whisper.transcribe(audio_16k, language="id", beam_size=5, vad_filter=False)
     hyp = " ".join(s.text.strip() for s in segs).strip()
-    ref_n, hyp_n = eval_norm(target_text, alias_map), eval_norm(hyp, alias_map)
-    ref_words, hyp_words = ref_n.split(), hyp_n.split()
-
-    char_sim = round(difflib.SequenceMatcher(None, ref_n, hyp_n).ratio(), 4)
-    w_sim = round(word_similarity(ref_n, hyp_n), 4)
     if measure_pitch:
         pitch = measure_pitch_arr(arr, src_sr)
     else:
         pitch = {"duration_sec": round(float(len(arr) / src_sr), 2), "p10_hz": None, "p50_hz": None, "p90_hz": None, "range_semitone": 0.0}
     dur = pitch["duration_sec"] or 0.01
-    wpm = round((len(ref_words) / dur) * 60.0, 1) if dur > 0 else 0.0
-    sec_per_word = dur / max(1, len(ref_words))
     max_gap = measure_max_internal_gap(arr, src_sr)
-
-    has_comma_pause = any(p in target_text for p in (",", ":", ";"))
-    gap_limit = 0.55 if has_comma_pause else 0.42
-
-    flags: list[str] = detect_banned_hallucinations(ref_n, hyp_n)
-    if len(hyp_words) > len(ref_words) + 1:
-        flags.append(f"extra_words:{len(hyp_words)}>{len(ref_words)}+1")
-    if len(hyp_words) < max(1, len(ref_words) - 2):
-        flags.append(f"clipped_words:{len(hyp_words)}<{max(1, len(ref_words)-2)}")
-    if sec_per_word > 1.15:
-        flags.append(f"slow_or_babble:{sec_per_word:.2f}s_per_word")
-    if len(ref_words) >= 6 and wpm > max_wpm:
-        flags.append(f"rushed_speech:{wpm}wpm>{max_wpm}")
-    if max_gap > gap_limit:
-        flags.append(f"internal_gap:{max_gap:.2f}s")
-
-    return {
-        "asr_text": hyp,
-        "char_similarity": char_sim,
-        "word_similarity": w_sim,
-        "wpm": wpm,
-        "sec_per_word": round(sec_per_word, 3),
-        "max_internal_gap_sec": max_gap,
-        "pitch": pitch,
-        "hallucination_flags": flags,
-        "is_clean": len(flags) == 0,
-    }
+    res = classify_chunk_metrics(
+        target_text=target_text,
+        hyp_text=hyp,
+        dur_sec=dur,
+        max_gap_sec=max_gap,
+        max_wpm=max_wpm,
+        alias_map=alias_map,
+    )
+    res["pitch"] = pitch
+    return res
 
 
 def export_lufs14_mp3(wav_path: Path, mp3_path: Path) -> int:
@@ -601,7 +642,7 @@ def synthesize_script(
             exag_boost_clause = 0.03 if punct_type == "clause" else 0.0
             exag = min(0.95, max(0.20, base_exag + float(ch["exag_delta"]) + exag_boost_clause))
             target_wpm = round(115.0 * base_speed, 1)
-            max_wpm = round(138.0 * base_speed, 1)
+            max_wpm = round(DEFAULT_MAX_WPM_AT_1X * base_speed, 1)
             ref_word_count = len(eval_norm(ch["tts_text"], alias_map).split())
 
             # Adaptive Consonant-Lock & Pacing Retry schedule (5 attempts)
@@ -663,7 +704,7 @@ def synthesize_script(
                     best_params_used = (try_temp, try_cfg, round(speed, 4))
                     dsp_method = cand_dsp
 
-                if ev["is_clean"] and ev["word_similarity"] >= NEEDS_REVIEW_WORD_THRESHOLD and (ev["char_similarity"] >= 0.95 or ref_word_count <= 3):
+                if should_accept_chunk_candidate(ev, ref_word_count):
                     break
 
             # Run pyin only once on the selected winning chunk candidate
@@ -730,6 +771,7 @@ def synthesize_script(
                 "p50_hz": best_ev["pitch"]["p50_hz"],
                 "rms_db": rms_db,
                 "hallucination_flags": best_ev["hallucination_flags"],
+                "tempo_warnings": list(best_ev.get("tempo_warnings") or []),
             })
             print(
                 f"  [{tag_prefix}:S{s_idx+1}.C{c_idx+1}:{punct_type}] att={best_attempt}/{attempts_paid} pause={pause_sec}s "
