@@ -5,8 +5,21 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const markE = (s) => esc(s).replace(/([^\s,.!?;:]*[éÉ][^\s,.!?;:]*)/g, "<mark>$1</mark>");
 const fmtSec = (s) => (s == null ? "-" : s >= 60 ? `${Math.floor(s / 60)}m ${Math.round(s % 60)}d` : `${Math.round(s)}d`);
 
-const S = { init: null, lex: null, lexKind: "word", lexRows: [], pollTimer: null, lastJobStatus: null, lastColabPollAt: 0 };
+const S = { init: null, lex: null, lexKind: "word", lexRows: [], pollTimer: null, lastJobStatus: null, lastColabPollAt: 0, previewTimer: null };
 const DRAFT_KEY = "bengvoice.draft.v1";
+
+function renderNormTokens(chunk) {
+  const toks = chunk.norm_tokens;
+  if (!toks || !toks.length) return markE(chunk.tts_text);
+  return toks.map((t) => {
+    const inner = t.has_etaling ? markE(t.text) : esc(t.text);
+    if (t.changed) {
+      const tip = t.orig ? `Diubah normalizer dari: ${t.orig}` : "Ditambahkan normalizer";
+      return `<span class="norm-changed" title="${esc(tip)}">${inner}</span>`;
+    }
+    return inner;
+  }).join(" ");
+}
 
 const MAIN_SLIDERS = [
   ["exaggeration", "Ekspresi (exaggeration)", 0.01],
@@ -134,21 +147,59 @@ function loadDraft() {
   try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch (_) { return null; }
 }
 
+function buildSimpleButtons() {
+  const box = $("#simplePresetGrid");
+  if (!box) return;
+  const list = S.init.simple_presets || [];
+  box.innerHTML = list.map((sp) => `<button type="button" class="preset-btn" data-simple-preset="${esc(sp.key)}">
+    <b>${esc(sp.label)}</b><span>${esc(sp.desc || "")}</span></button>`).join("");
+  $$("[data-simple-preset]", box).forEach((btn) => {
+    btn.onclick = () => {
+      const key = btn.dataset.simplePreset;
+      $("#preset").value = key;
+      applyPreset(key);
+      syncSimpleButtons();
+      saveDraft();
+      scheduleAutoPreview();
+    };
+  });
+}
+function syncSimpleButtons() {
+  const cur = $("#preset").value;
+  const p = S.init.presets[cur] || {};
+  $$("[data-simple-preset]").forEach((btn) => btn.classList.toggle("active", btn.dataset.simplePreset === cur));
+  const meta = $("#activePresetMeta");
+  if (meta) meta.textContent = `${p.label || cur} · Speed ${Number(p.speed ?? 1).toFixed(2)} · Pitch ${Number(p.pitch_semitone ?? 0).toFixed(2)}`;
+}
+function scheduleAutoPreview() {
+  clearTimeout(S.previewTimer);
+  if (!$("#script").value.trim()) {
+    $("#previewBox")?.classList.add("hidden");
+    const cb = $("#cacheBadge"); if (cb) cb.textContent = "";
+    return;
+  }
+  S.previewTimer = setTimeout(() => { doPreview(true); }, 450);
+}
+
 // ------------------------------------------------------------------ init
 async function init() {
   S.init = await api("/api/init");
   const ps = $("#preset");
-  ps.innerHTML = Object.entries(S.init.presets).map(([k, v]) => `<option value="${esc(k)}">${esc(v.label || k)}${v._webui ? " ★" : ""}</option>`).join("");
+  const simpleKeys = new Set((S.init.simple_presets || []).map((x) => x.key));
+  const simpleOpts = (S.init.simple_presets || []).map((sp) => `<option value="${esc(sp.key)}">${esc(sp.label)} (Sederhana)</option>`).join("");
+  const advOpts = Object.entries(S.init.presets).filter(([k]) => !simpleKeys.has(k)).map(([k, v]) => `<option value="${esc(k)}">${esc(v.label || k)}${v._webui ? " ★" : ""}</option>`).join("");
+  ps.innerHTML = `<optgroup label="Mode Sederhana (4 Preset)">${simpleOpts}</optgroup><optgroup label="Preset Lanjutan">${advOpts}</optgroup>`;
   $("#model").innerHTML = Object.keys(S.init.models).map((k) => {
     const label = k === "v4" ? "beng_t3_v4 (baru - uji telinga)" : (k === "v3_1" ? "beng_t3_v3_1 (aktif)" : "beng_t3_" + k);
     return `<option value="${k}">${label}</option>`;
   }).join("");
   $("#ref").innerHTML = S.init.refs.map((r) => `<option value="${esc(r)}">${esc(r.replace("bank/", ""))}</option>`).join("");
-  $("#mastering").innerHTML = Object.entries(S.init.mastering_profiles).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("") + `<option value="none">Tanpa mastering (mentah)</option>`;
+  $("#mastering").innerHTML = Object.entries(S.init.mastering_profiles).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("") + `<option value="none">Tanpa mastering (WAV asli saja)</option>`;
   buildSliders();
+  buildSimpleButtons();
 
   const d = loadDraft();
-  ps.value = d?.preset && S.init.presets[d.preset] ? d.preset : S.init.default_preset;
+  ps.value = d?.preset && S.init.presets[d.preset] ? d.preset : (S.init.default_simple_preset || S.init.default_preset);
   $("#model").value = d?.model && S.init.models[d.model] ? d.model : S.init.default_model;
   $("#mastering").value = d?.mastering || S.init.default_master;
   if (d) {
@@ -157,16 +208,18 @@ async function init() {
     $("#maxMin").value = d.max_render_min || 45;
   }
   applyPreset(ps.value, d && d.preset === ps.value ? d : null);
+  syncSimpleButtons();
   updateCharCount();
 
-  ps.addEventListener("change", () => { applyPreset(ps.value); saveDraft(); });
-  ["#model", "#ref", "#mastering", "#basename", "#maxMin"].forEach((s) => $(s).addEventListener("change", () => { markChanged(); saveDraft(); }));
-  $("#script").addEventListener("input", () => { updateCharCount(); saveDraft(); });
-  $("#btnResetPreset").onclick = () => { applyPreset(ps.value); saveDraft(); toast("Nilai dikembalikan ke preset"); };
+  ps.addEventListener("change", () => { applyPreset(ps.value); syncSimpleButtons(); saveDraft(); scheduleAutoPreview(); });
+  ["#model", "#ref", "#mastering", "#basename", "#maxMin"].forEach((s) => $(s).addEventListener("change", () => { markChanged(); saveDraft(); scheduleAutoPreview(); }));
+  $("#script").addEventListener("input", () => { updateCharCount(); saveDraft(); scheduleAutoPreview(); });
+  $("#btnResetPreset").onclick = () => { applyPreset(ps.value); syncSimpleButtons(); saveDraft(); toast("Nilai dikembalikan ke preset"); };
   $("#btnSavePreset").onclick = savePreset;
-  $("#btnPreview").onclick = doPreview;
-  $("#btnRender").onclick = () => startRender(false);
-  $("#btnDry").onclick = () => startRender(true);
+  $("#btnPreview").onclick = () => doPreview(false);
+  $("#btnRender").onclick = () => startRender(false, false);
+  if ($("#btnRenderFull")) $("#btnRenderFull").onclick = () => startRender(false, true);
+  $("#btnDry").onclick = () => startRender(true, false);
   $("#btnCancel").onclick = cancelJob;
   $("#oauthContinue").onclick = oauthContinue;
   $("#oauthCopy").onclick = () => copyText($("#oauthUrl").value);
@@ -216,11 +269,14 @@ function switchTab(name) {
 }
 
 // ------------------------------------------------------------------ preview & pra-audit
-async function doPreview() {
+async function doPreview(silent = false) {
   const box = $("#previewBox");
   try {
     const r = await api("/api/preview", params());
     const a = r.audit || { status: "green", blockers: [], warnings: [], unknown_terms: [], table_suggestions: [], ambiguous_conventions: [] };
+    const cs = r.cache_summary || { total: r.chunks.length, cached: 0, changed: r.chunks.length };
+    const cb = $("#cacheBadge");
+    if (cb) cb.textContent = cs.cached > 0 ? `Cache: ${cs.cached}/${cs.total} tetap · ${cs.changed} berubah` : `${cs.total} chunk siap render`;
     const statusLabel = a.status === "red"
       ? "🔴 Ada masalah kritis — perbaiki dulu sebelum bakar CCU"
       : a.status === "yellow"
@@ -255,18 +311,20 @@ async function doPreview() {
     }
     auditHtml += `</div>`;
 
-    const rows = r.chunks.map((c) => `<tr>
-      <td class="muted">${c.section}.${c.chunk}</td>
-      <td>${markE(c.tts_text)}${c.style_override ? ` <span class="tag">${esc(c.style_override)}</span>` : ""}</td>
+    const rows = r.chunks.map((c) => {
+      const chBadge = c.cached ? `<span class="tag ok-tag">cache</span>` : (cs.cached > 0 ? `<span class="tag changed-badge">berubah</span>` : "");
+      return `<tr class="${(!c.cached && cs.cached > 0) ? "row-changed" : ""}">
+      <td class="muted">${c.section}.${c.chunk} ${chBadge}</td>
+      <td>${renderNormTokens(c)}${c.style_override ? ` <span class="tag">${esc(c.style_override)}</span>` : ""}</td>
       <td><span class="tag">${esc(c.punct_type)}</span></td>
-      <td>${c.exaggeration.toFixed(2)}</td>
-      <td>${c.pause_after_sec.toFixed(2)}s</td></tr>`).join("");
+      <td>${c.pause_after_sec.toFixed(2)}s</td></tr>`;
+    }).join("");
     box.innerHTML = `${auditHtml}<div class="kv">
         <div>Bagian<b>${r.sections}</b></div><div>Chunk<b>${r.chunks.length}</b></div>
         <div>Kata<b>${r.total_words}</b></div><div>Total jeda<b>${r.total_pause_sec}s</b></div>
         <div>Perkiraan durasi<b>~${fmtSec(r.estimated_duration_sec)}</b></div></div>
-      <p class="muted small">Teks di bawah adalah yang benar-benar dikirim ke model (setelah kamus). Kata ber-<mark>é</mark> = e-taling. Durasi hanya perkiraan kasar.</p>
-      <table><thead><tr><th>#</th><th>Teks ke TTS</th><th>Tipe</th><th>Ekspresi</th><th>Jeda</th></tr></thead><tbody>${rows}</tbody></table>`;
+      <p class="muted small"><b>Teks yang akan dibacakan:</b> kata <span class="norm-changed">bergaris bawah</span> diubah oleh normalizer (arahkan kursor untuk melihat teks asli), <mark>é</mark> = e-taling.</p>
+      <table><thead><tr><th>#</th><th>Teks yang akan dibacakan</th><th>Tipe</th><th>Jeda</th></tr></thead><tbody>${rows}</tbody></table>`;
     box.classList.remove("hidden");
 
     const btnTbl = $("#btnApproveTable", box);
@@ -296,7 +354,7 @@ async function doPreview() {
       };
     });
     return r;
-  } catch (e) { toast(e.message, true); return null; }
+  } catch (e) { if (!silent) toast(e.message, true); return null; }
 }
 
 async function savePreset() {
@@ -316,24 +374,32 @@ async function savePreset() {
 }
 
 // ------------------------------------------------------------------ render / job
-async function startRender(dry) {
-  const p = params();
+async function startRender(dry, forceFull = false) {
+  const p = { ...params(), force_full: Boolean(forceFull) };
   if (!p.text.trim()) return toast("Naskah masih kosong", true);
   if (!dry) {
-    const pv = await doPreview();
+    const pv = await doPreview(false);
     const audit = pv?.audit;
     if (audit?.status === "red") {
       const msg = (audit.blockers || []).map((b) => "• " + b.message).join("\n");
       if (!confirm(`⚠️ PRA-AUDIT MERAH! Naskah masih punya masalah kritis:\n\n${msg}\n\nSangat disarankan perbaiki dulu (0 CCU). Tetap paksa nyalakan Colab T4?`)) return;
-    } else if (!confirm("Nyalakan Colab T4 dan render sekarang?\n\nCCU terpakai. Colab otomatis dimatikan di akhir (berhasil maupun gagal).")) {
+    } else if (!confirm(`${forceFull ? "Render SEMUA chunk (abaikan cache)" : "Render sekarang"} dengan Colab T4?\n\nCCU terpakai. Colab otomatis dimatikan di akhir.`)) {
       return;
     }
   }
   try {
     await api("/api/render", { params: p, dry_run: dry });
-    toast(dry ? "Uji kering dimulai" : "Render dimulai — Colab dinyalakan");
+    toast(dry ? "Uji kering dimulai" : (forceFull ? "Render penuh dimulai" : "Render dimulai — Colab dinyalakan"));
     $("#results").classList.add("hidden");
     if (!dry) refreshColab(true);
+    pollJob(true);
+  } catch (e) { toast(e.message, true); }
+}
+async function rerenderSingleChunk(slotId) {
+  if (!slotId) return;
+  try {
+    await api("/api/chunk/rerender", { slot_id: slotId, start_render: true, params: params(), dry_run: false });
+    toast("Render ulang chunk dipilih dimulai");
     pollJob(true);
   } catch (e) { toast(e.message, true); }
 }
@@ -416,8 +482,8 @@ function renderResults(job) {
   const sd = job.shutdown || {};
   let html = "";
   if (job.error) html += `<p class="err">⚠ ${esc(job.error)}</p>`;
-  html += audioRow(job, "master_mp3", "🎧 Hasil mastering") + audioRow(job, "raw_mp3", "Mentah (Colab, -14 LUFS)");
-  if (job.outputs?.raw_wav) html += `<p class="muted small">WAV mentah: <a href="/out/${encodeURIComponent(job.id)}/${encodeURIComponent(job.outputs.raw_wav)}" download>${esc(job.outputs.raw_wav)}</a></p>`;
+  html += audioRow(job, "raw_mp3", "🎧 Dengar cepat (MP3 128k)") + audioRow(job, "master_mp3", "🎚️ Versi mastering (-14 LUFS)");
+  if (job.outputs?.raw_wav) html += `<p class="muted small">🎬 <b>Bahan editing (WAV asli tanpa loudnorm):</b> <a href="/out/${encodeURIComponent(job.id)}/${encodeURIComponent(job.outputs.raw_wav)}" download>${esc(job.outputs.raw_wav)}</a></p>`;
   const kv = [];
   if (r.total_duration_sec != null) {
     const retriesTxt = r.total_attempts_paid != null ? `${r.total_retries_paid ?? r.total_retries} (${r.total_attempts_paid} percobaan)` : `${r.total_retries}`;
@@ -435,11 +501,18 @@ function renderResults(job) {
       ? `<p class="ok-text">✔ Colab mati terverifikasi: No active sessions · Usage rate 0.00/hr${sd.balance != null ? ` · saldo ${sd.balance} CCU` : ""}</p>`
       : `<p class="err">✖ Colab BELUM terverifikasi mati — tekan "Darurat: Matikan Colab".</p>`;
   }
-  if (m.low_chunks?.length) {
-    html += `<details open><summary>Chunk yang perlu dicek telinga (akurasi kata &lt; 0.95)</summary><table class="lex"><tr><th>#</th><th>Teks</th><th>Terdengar (Whisper)</th><th>Skor</th></tr>${m.low_chunks.map((c) => `<tr><td>${c.s}.${c.c}</td><td>${markE(c.tts)}</td><td>${esc(c.asr)}</td><td>${c.word}</td></tr>`).join("")}</table></details>`;
+  const chunkRows = (m.all_chunks && m.all_chunks.length) ? m.all_chunks : (m.low_chunks || []);
+  if (chunkRows.length) {
+    html += `<details open><summary>Daftar per chunk (${chunkRows.length} chunk · cek hasil ASR &amp; render ulang satuan)</summary><table class="lex"><tr><th>#</th><th>Teks chunk</th><th>Terdengar (ASR)</th><th>Skor</th><th>Aksi</th></tr>${chunkRows.map((c) => {
+      const warn = c.needs_review || (c.word != null && c.word < 0.95);
+      return `<tr class="${warn ? "row-warn" : ""}"><td>${c.s}.${c.c}${warn ? ' <span class="tag warn-tag">cek</span>' : ""}</td><td>${markE(c.tts)}</td><td>${esc(c.asr)}</td><td>${c.word ?? "-"}</td><td><button class="btn small" data-rerender-slot="${esc(c.slot_id || "")}">↻ Ulang chunk</button></td></tr>`;
+    }).join("")}</table></details>`;
   }
   box.innerHTML = html;
   box.classList.toggle("hidden", !html);
+  $$("[data-rerender-slot]", box).forEach((btn) => {
+    btn.onclick = () => rerenderSingleChunk(btn.dataset.rerenderSlot);
+  });
 }
 
 // ------------------------------------------------------------------ colab status

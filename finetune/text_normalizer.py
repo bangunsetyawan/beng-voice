@@ -1,3 +1,4 @@
+import difflib
 import json
 import re
 from pathlib import Path
@@ -840,6 +841,52 @@ def _extract_jeda_segments(span_text: str) -> list[tuple[str, float | None]]:
     return segments
 
 
+def diff_normalized_words(orig_text: str, norm_text: str) -> dict[str, Any]:
+    """Compare raw text vs normalized TTS text at token level so the UI can highlight machine edits."""
+    orig_clean = _PROTECT_TAG_RE.sub(" ", orig_text or "")
+    orig_words = orig_clean.split()
+    norm_words = (norm_text or "").split()
+
+    def _cmp_key(tok: str) -> str:
+        return tok.lower()
+
+    sm = difflib.SequenceMatcher(
+        None,
+        [_cmp_key(w) for w in orig_words],
+        [_cmp_key(w) for w in norm_words],
+    )
+    tokens: list[dict[str, Any]] = []
+    changes: list[dict[str, str]] = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            for idx in range(j1, j2):
+                w = norm_words[idx]
+                tokens.append({
+                    "text": w,
+                    "changed": False,
+                    "orig": None,
+                    "has_etaling": ("é" in w or "É" in w),
+                })
+        elif tag in ("replace", "insert"):
+            orig_span = " ".join(orig_words[i1:i2]).strip()
+            norm_span = " ".join(norm_words[j1:j2]).strip()
+            if norm_span:
+                changes.append({"orig": orig_span, "norm": norm_span})
+            for idx in range(j1, j2):
+                w = norm_words[idx]
+                tokens.append({
+                    "text": w,
+                    "changed": True,
+                    "orig": orig_span or None,
+                    "has_etaling": ("é" in w or "É" in w),
+                })
+        elif tag == "delete":
+            orig_span = " ".join(orig_words[i1:i2]).strip()
+            if orig_span:
+                changes.append({"orig": orig_span, "norm": ""})
+    return {"changes": changes, "tokens": tokens}
+
+
 def split_script_chunks(
     text: str,
     lexicon_path: Path | str | None = None,
@@ -876,6 +923,8 @@ def split_script_chunks(
     total_segs = len(raw_segments)
     for seg_idx, (orig_sent, is_para_end, explicit_pause_sec, style_override) in enumerate(raw_segments):
         norm_sent = normalize_for_tts(orig_sent, lexicon_path, for_training=False, override_word_map=override_word_map)
+        sent_diff = diff_normalized_words(orig_sent, norm_sent)
+        sent_tokens = sent_diff["tokens"]
         raw_words = orig_sent.split()
         words = norm_sent.split()
         is_closing = seg_idx == total_segs - 1
@@ -912,8 +961,20 @@ def split_script_chunks(
             bounded_parts.extend(_split_long_clause(sp, split_max_words, min_clause_words))
         sub_parts = bounded_parts
 
+        tok_cursor = 0
         for p_idx, part in enumerate(sub_parts):
             is_last_part = p_idx == len(sub_parts) - 1
+            part_words = part.split()
+            part_tokens = sent_tokens[tok_cursor : tok_cursor + len(part_words)]
+            tok_cursor += len(part_words)
+            part_changes: list[dict[str, str]] = []
+            seen_change_orig: set[tuple[str, str]] = set()
+            for tk in part_tokens:
+                if tk["changed"]:
+                    pair = (tk["orig"] or "", tk["text"])
+                    if pair not in seen_change_orig:
+                        seen_change_orig.add(pair)
+                        part_changes.append({"orig": tk["orig"] or "", "norm": tk["text"]})
             stripped = part.rstrip()
             is_q = stripped.endswith("?")
             is_e = stripped.endswith("!")
@@ -946,7 +1007,12 @@ def split_script_chunks(
             chunk_obj: dict[str, Any] = {
                 "index": len(chunks) + 1,
                 "raw_text": orig_sent if is_last_part else part,
+                "orig_text": orig_sent if len(sub_parts) == 1 else " ".join(
+                    (tk["orig"] if tk["changed"] and tk["orig"] else tk["text"]) for tk in part_tokens
+                ),
                 "tts_text": part,
+                "norm_tokens": part_tokens,
+                "norm_changes": part_changes,
                 "word_count": len(part.split()),
                 "punct_type": punct_type,
                 "explicit_pause_sec": chunk_explicit_pause,

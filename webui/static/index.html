@@ -46,31 +46,35 @@
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Suara & Nada</h2></div>
-      <label class="full">Preset
-        <select id="preset"></select>
-      </label>
-      <div class="row">
-        <label>Model <select id="model"></select></label>
-        <label>Referensi <select id="ref"></select></label>
+      <div class="card-head">
+        <h2>Suara &amp; Gaya</h2>
+        <span class="muted small" id="activePresetMeta">Speed 1,00 · Pitch 0,00</span>
       </div>
-      <div id="sliders"></div>
-      <details>
-        <summary>Jeda (detik)</summary>
-        <div id="pauseSliders"></div>
-      </details>
-      <details>
-        <summary>Penekanan tanda baca</summary>
-        <div id="boostSliders"></div>
-        <p class="muted small">Tip: jika huruf <b>h</b> di "keahlian" melunak di kalimat tanya, turunkan boost tanya ke ±0.08.</p>
-      </details>
-      <label class="full">Mastering lokal
+      <div id="simplePresetGrid" class="preset-grid"></div>
+      <p class="muted small" style="margin:6px 0 8px">Kecepatan &amp; pitch netral di preset sederhana agar leluasa diatur di editing video.</p>
+      <label class="full">Mastering lokal (opsional)
         <select id="mastering"></select>
       </label>
-      <div class="row">
-        <button class="btn ghost" id="btnResetPreset">Reset ke preset</button>
-        <button class="btn ghost" id="btnSavePreset">Simpan sebagai preset baru…</button>
-      </div>
+      <details id="advancedSettings">
+        <summary>Pengaturan lanjutan (Preset lain, Model, Slider, Jeda &amp; Boost)</summary>
+        <label class="full">Preset lanjutan
+          <select id="preset"></select>
+        </label>
+        <div class="row">
+          <label>Model <select id="model"></select></label>
+          <label>Referensi <select id="ref"></select></label>
+        </div>
+        <div id="sliders"></div>
+        <div class="subhead muted small">Jeda (detik)</div>
+        <div id="pauseSliders"></div>
+        <div class="subhead muted small">Penekanan tanda baca</div>
+        <div id="boostSliders"></div>
+        <p class="muted small">Tip: jika huruf <b>h</b> di "keahlian" melunak di kalimat tanya, turunkan boost tanya ke ±0.08.</p>
+        <div class="row">
+          <button class="btn ghost small" id="btnResetPreset">Reset ke preset</button>
+          <button class="btn ghost small" id="btnSavePreset">Simpan sebagai preset baru…</button>
+        </div>
+      </details>
     </div>
   </div>
 
@@ -80,9 +84,11 @@
       <span class="muted" id="jobMeta"></span>
     </div>
     <div class="row">
-      <button class="btn primary big" id="btnRender">▶ Render dengan Colab T4</button>
+      <button class="btn primary big" id="btnRender">▶ Render</button>
+      <button class="btn" id="btnRenderFull" title="Abaikan cache dan render ulang semua chunk">↻ Render Semua</button>
       <button class="btn" id="btnDry">Uji kering (tanpa Colab)</button>
-      <label class="inline">Batas render <input id="maxMin" type="number" min="10" max="120" value="45" style="width:4.5em"> menit</label>
+      <span class="muted small" id="cacheBadge"></span>
+      <label class="inline">Batas render <input id="maxMin" type="number" min="10" max="60" value="45" style="width:4.5em"> menit</label>
       <button class="btn danger hidden" id="btnCancel">Batalkan</button>
     </div>
 
