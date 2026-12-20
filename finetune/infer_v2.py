@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import difflib
 import json
+import math
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -43,6 +45,8 @@ DRIVE_TESTS_DIR = Path("/content/drive/MyDrive/beng-voice/tests")
 
 NEEDS_REVIEW_WORD_THRESHOLD = 0.95
 DEFAULT_MAX_WPM_AT_1X = 160.0
+DEFAULT_PITCH_GUARD_MAX_ST = 1.5
+DEFAULT_PITCH_GUARD_MAX_RETRIES = 3
 
 BANNED_HALLUCINATIONS = (
     "terima kasih telah menonton",
@@ -395,6 +399,51 @@ def should_accept_chunk_candidate(ev: dict[str, Any], ref_word_count: int | None
     )
 
 
+def build_retry_schedule(base_temp: float, base_cfg: float) -> list[tuple[float, float, float]]:
+    """Build 5-step Adaptive Consonant-Lock retry schedule without raising temp above low-temp presets."""
+    if base_temp >= 0.56:
+        return [
+            (base_temp, base_cfg, 1.00),
+            (max(0.55, base_temp - 0.06), min(0.75, base_cfg + 0.05), 1.00),
+            (max(0.52, base_temp - 0.10), min(0.78, base_cfg + 0.08), 1.00),
+            (max(0.56, base_temp - 0.04), min(0.74, base_cfg + 0.04), 0.98),
+            (0.55, 0.72, 0.96),
+        ]
+    return [
+        (base_temp, base_cfg, 1.00),
+        (max(0.42, round(base_temp - 0.04, 3)), min(0.75, round(base_cfg + 0.05, 3)), 1.00),
+        (max(0.40, round(base_temp - 0.08, 3)), min(0.78, round(base_cfg + 0.08, 3)), 1.00),
+        (max(0.44, round(base_temp - 0.02, 3)), min(0.74, round(base_cfg + 0.04, 3)), 0.98),
+        (max(0.42, round(base_temp - 0.05, 3)), 0.72, 0.96),
+    ]
+
+
+def evaluate_pitch_guard(
+    p50_hz: float | None,
+    running_p50_history: list[float],
+    max_dev_st: float = DEFAULT_PITCH_GUARD_MAX_ST,
+) -> dict[str, Any]:
+    """Check whether a chunk's p50 deviates beyond +/- max_dev_st from running median of prior chunks."""
+    valid_hist = [float(x) for x in running_p50_history if x is not None and float(x) > 0]
+    if not valid_hist or p50_hz is None or float(p50_hz) <= 0:
+        return {
+            "checked": False,
+            "triggered": False,
+            "running_median_hz": round(float(statistics.median(valid_hist)), 2) if valid_hist else None,
+            "delta_st": None,
+            "max_dev_st": float(max_dev_st),
+        }
+    med_hz = float(statistics.median(valid_hist))
+    delta_st = round(float(12.0 * math.log2(float(p50_hz) / med_hz)), 3)
+    return {
+        "checked": True,
+        "triggered": abs(delta_st) > float(max_dev_st),
+        "running_median_hz": round(med_hz, 2),
+        "delta_st": delta_st,
+        "max_dev_st": float(max_dev_st),
+    }
+
+
 def evaluate_chunk_candidate(
     whisper,
     arr: np.ndarray,
@@ -603,23 +652,38 @@ def synthesize_script(
     seed_base: int = 1500,
     tag_prefix: str = "main",
     alias_map: dict[str, str] | None = None,
+    lexicon_path: Path | str | None = None,
+    etaling_path: Path | str | None = None,
+    pitch_guard_enabled: bool = False,
+    pitch_guard_max_st: float = DEFAULT_PITCH_GUARD_MAX_ST,
+    pitch_guard_max_retries: int = DEFAULT_PITCH_GUARD_MAX_RETRIES,
 ) -> tuple[np.ndarray, dict]:
-    """Synthesize multi-section script with per-preset WPM guard, honest retry accounting, and precision pauses."""
+    """Synthesize multi-section script with per-preset WPM guard, optional running-median pitch guard, and precision pauses."""
     preset = presets_cfg["presets"][preset_name]
     closing_mult = float(presets_cfg.get("closing_sentence_speed_mult", 0.95))
+    lex_p = Path(lexicon_path) if lexicon_path is not None else LEXICON_PATH
     if alias_map is None:
-        alias_map = build_eval_alias_map(LEXICON_PATH)
+        alias_map = build_eval_alias_map(lex_p)
 
     all_audio_parts: list[np.ndarray] = []
     sections_report: list[dict] = []
     total_attempts_paid = 0
     total_retries_paid = 0
+    total_pitch_retries = 0
     total_hallucination_flags = 0
     needs_review_chunks: list[dict] = []
+    pitch_guard_triggered_chunks: list[dict] = []
+    running_p50_history: list[float] = []
     pause_rng = np.random.default_rng(seed_base)
 
     for s_idx, sec_text in enumerate(sections):
-        chunks = split_script_chunks(sec_text, str(LEXICON_PATH), override_word_map=override_word_map, preset=preset)
+        chunks = split_script_chunks(
+            sec_text,
+            str(lex_p),
+            override_word_map=override_word_map,
+            preset=preset,
+            etaling_path=etaling_path,
+        )
         sec_parts: list[np.ndarray] = []
         chunk_reports: list[dict] = []
         is_last_section = s_idx == len(sections) - 1
@@ -645,14 +709,7 @@ def synthesize_script(
             max_wpm = round(DEFAULT_MAX_WPM_AT_1X * base_speed, 1)
             ref_word_count = len(eval_norm(ch["tts_text"], alias_map).split())
 
-            # Adaptive Consonant-Lock & Pacing Retry schedule (5 attempts)
-            retry_schedule = [
-                (base_temp, base_cfg, 1.00),
-                (max(0.55, base_temp - 0.06), min(0.75, base_cfg + 0.05), 1.00),
-                (max(0.52, base_temp - 0.10), min(0.78, base_cfg + 0.08), 1.00),
-                (max(0.56, base_temp - 0.04), min(0.74, base_cfg + 0.04), 0.98),
-                (0.55, 0.72, 0.96),
-            ]
+            retry_schedule = build_retry_schedule(base_temp, base_cfg)
 
             best_arr = None
             best_ev = None
@@ -707,8 +764,86 @@ def synthesize_script(
                 if should_accept_chunk_candidate(ev, ref_word_count):
                     break
 
-            # Run pyin only once on the selected winning chunk candidate
+            # Measure pitch on winning ASR candidate, then enforce optional running-median pitch guard
             best_ev["pitch"] = measure_pitch_arr(best_arr, sr)
+            init_p50 = best_ev["pitch"]["p50_hz"]
+            pg_init = evaluate_pitch_guard(init_p50, running_p50_history, pitch_guard_max_st)
+            pg_best = pg_init
+            pitch_retries_used = 0
+
+            if pitch_guard_enabled and pg_init["triggered"] and pitch_guard_max_retries > 0:
+                def _pg_rank(ev_item: dict[str, Any], pg_item: dict[str, Any]) -> tuple:
+                    asr_ok = 1 if (ev_item.get("is_clean") and float(ev_item.get("word_similarity", 0.0)) >= NEEDS_REVIEW_WORD_THRESHOLD) else 0
+                    in_band = 1 if not pg_item["triggered"] else 0
+                    neg_dev = -abs(pg_item["delta_st"]) if pg_item["delta_st"] is not None else -99.0
+                    return (asr_ok, in_band, neg_dev, float(ev_item.get("word_similarity", 0.0)), float(ev_item.get("char_similarity", 0.0)))
+
+                best_pg_rank = _pg_rank(best_ev, pg_best)
+                for p_att in range(1, int(pitch_guard_max_retries) + 1):
+                    pitch_retries_used += 1
+                    attempts_paid += 1
+                    p_seed = stable_chunk_seed(seed_base, ch["tts_text"], punct_type, style_ovr, 10 + p_att)
+                    p_temp = max(0.42, round(base_temp - 0.02 * p_att, 3))
+                    p_cfg = min(0.78, round(base_cfg + 0.03 * p_att, 3))
+                    p_speed = base_speed * (closing_mult if is_final_global_chunk else 1.0)
+                    raw_arr = synth_raw(model, ch["tts_text"], str(chunk_ref), exag, p_cfg, p_temp, p_seed)
+                    proc_arr, cand_dsp = apply_prosody_arr(
+                        raw_arr, sr, p_speed, base_pitch_st, use_rb, f"{tag_prefix}_s{s_idx}_c{c_idx}_pg{p_att}"
+                    )
+                    proc_arr = trim_chunk_edges(proc_arr, sr)
+                    cand_ev = evaluate_chunk_candidate(
+                        whisper,
+                        proc_arr,
+                        sr,
+                        ch["tts_text"],
+                        max_wpm=max_wpm,
+                        measure_pitch=True,
+                        alias_map=alias_map,
+                    )
+                    pg_cand = evaluate_pitch_guard(cand_ev["pitch"]["p50_hz"], running_p50_history, pitch_guard_max_st)
+                    cand_pg_rank = _pg_rank(cand_ev, pg_cand)
+                    if cand_pg_rank > best_pg_rank:
+                        best_arr = proc_arr
+                        best_ev = cand_ev
+                        best_attempt = attempts_paid
+                        best_seed = p_seed
+                        best_params_used = (p_temp, p_cfg, round(p_speed, 4))
+                        dsp_method = cand_dsp
+                        pg_best = pg_cand
+                        best_pg_rank = cand_pg_rank
+                    if should_accept_chunk_candidate(cand_ev, ref_word_count) and not pg_cand["triggered"]:
+                        break
+
+            final_p50 = best_ev["pitch"]["p50_hz"]
+            if final_p50 is not None and float(final_p50) > 0:
+                running_p50_history.append(float(final_p50))
+
+            pitch_guard_info = {
+                "enabled": bool(pitch_guard_enabled),
+                "initial_p50_hz": init_p50,
+                "running_median_hz": pg_init["running_median_hz"],
+                "initial_delta_st": pg_init["delta_st"],
+                "triggered": bool(pitch_guard_enabled and pg_init["triggered"]),
+                "retries_used": pitch_retries_used,
+                "resolved": bool((not pg_best["triggered"]) if (pitch_guard_enabled and pg_init["triggered"]) else True),
+                "final_p50_hz": final_p50,
+                "final_delta_st": pg_best["delta_st"],
+                "max_dev_st": float(pitch_guard_max_st),
+            }
+            if pitch_guard_info["triggered"]:
+                pitch_guard_triggered_chunks.append({
+                    "s": s_idx + 1,
+                    "c": c_idx + 1,
+                    "tts": ch["tts_text"],
+                    "initial_p50_hz": init_p50,
+                    "running_median_hz": pg_init["running_median_hz"],
+                    "initial_delta_st": pg_init["delta_st"],
+                    "retries_used": pitch_retries_used,
+                    "final_p50_hz": final_p50,
+                    "final_delta_st": pg_best["delta_st"],
+                    "resolved": pitch_guard_info["resolved"],
+                })
+
             rms_val = float(np.sqrt(np.mean(best_arr * best_arr))) if len(best_arr) else 0.0
             rms_db = round(float(20.0 * np.log10(max(rms_val, 1e-8))), 2)
             if best_ev["word_similarity"] < NEEDS_REVIEW_WORD_THRESHOLD:
@@ -718,6 +853,7 @@ def synthesize_script(
 
             total_attempts_paid += attempts_paid
             total_retries_paid += max(0, attempts_paid - 1)
+            total_pitch_retries += pitch_retries_used
             total_hallucination_flags += len(best_ev["hallucination_flags"])
 
             # Single source of truth pause selection
@@ -753,6 +889,8 @@ def synthesize_script(
                 "asr_text": best_ev["asr_text"],
                 "attempt_used": best_attempt,
                 "attempts_paid": attempts_paid,
+                "pitch_retries_used": pitch_retries_used,
+                "pitch_guard": pitch_guard_info,
                 "needs_review": needs_review,
                 "exag_used": round(exag, 3),
                 "temp_used": round(best_params_used[0], 3),
@@ -774,7 +912,8 @@ def synthesize_script(
                 "tempo_warnings": list(best_ev.get("tempo_warnings") or []),
             })
             print(
-                f"  [{tag_prefix}:S{s_idx+1}.C{c_idx+1}:{punct_type}] att={best_attempt}/{attempts_paid} pause={pause_sec}s "
+                f"  [{tag_prefix}:S{s_idx+1}.C{c_idx+1}:{punct_type}] att={best_attempt}/{attempts_paid} "
+                f"pg_ret={pitch_retries_used} p50={final_p50}Hz pause={pause_sec}s "
                 f"wpm={best_ev['wpm']} word={best_ev['word_similarity']:.4f} gap={best_ev['max_internal_gap_sec']}s "
                 f"review={needs_review} flags={best_ev['hallucination_flags']} | {ch['tts_text'][:44]}",
                 flush=True,
@@ -836,7 +975,12 @@ def synthesize_script(
         "mean_section_char_similarity": mean_sec_c,
         "total_retries": total_retries_paid,
         "total_retries_paid": total_retries_paid,
+        "total_pitch_retries": total_pitch_retries,
         "total_attempts_paid": total_attempts_paid,
+        "pitch_guard_enabled": bool(pitch_guard_enabled),
+        "pitch_guard_max_st": float(pitch_guard_max_st),
+        "pitch_guard_max_retries": int(pitch_guard_max_retries),
+        "pitch_guard_triggered_chunks": pitch_guard_triggered_chunks,
         "total_hallucination_flags": total_hallucination_flags,
         "needs_review_count": len(needs_review_chunks),
         "needs_review_chunks": needs_review_chunks,

@@ -191,6 +191,22 @@
       "pause_question_sec": 0.74,
       "pause_paragraph_sec": 0.95
     },
+    "konten01_v4": {
+      "label": "Konten #1 Informatif Stabil v4 (Turunan Datar)",
+      "_derived_from": "datar_informatif_v4",
+      "ref": "bank/ref-v4-datar.wav",
+      "exaggeration": 0.38,
+      "cfg_weight": 0.58,
+      "temperature": 0.50,
+      "speed": 1.00,
+      "pitch_semitone": 0.0,
+      "pause_clause_sec": 0.38,
+      "pause_colon_sec": 0.46,
+      "pause_sentence_sec": 0.62,
+      "pause_exclamation_sec": 0.64,
+      "pause_question_sec": 0.74,
+      "pause_paragraph_sec": 0.95
+    },
     "tanya_jawab_v4": {
       "label": "Tanya-Jawab Interaktif v4 (Blok A Tanya-Jawab)",
       "ref": "bank/ref-v4-tanya-jawab.wav",

@@ -183,6 +183,10 @@ def synth_one_chunk(
     chunk_seed_base: int,
     alias_map: dict[str, str],
     tag: str,
+    running_p50_history: list[float] | None = None,
+    pitch_guard_enabled: bool = False,
+    pitch_guard_max_st: float = infer_v2.DEFAULT_PITCH_GUARD_MAX_ST,
+    pitch_guard_max_retries: int = infer_v2.DEFAULT_PITCH_GUARD_MAX_RETRIES,
 ) -> tuple[Any, dict[str, Any], dict[str, float]]:
     """Synthesize a single chunk with adaptive retry schedule and return (audio_arr, chunk_meta, timing)."""
     import numpy as np
@@ -203,13 +207,7 @@ def synth_one_chunk(
     max_wpm = round(infer_v2.DEFAULT_MAX_WPM_AT_1X * base_speed, 1)
     ref_word_count = len(infer_v2.eval_norm(ch["tts_text"], alias_map).split())
 
-    retry_schedule = [
-        (base_temp, base_cfg, 1.00),
-        (max(0.55, base_temp - 0.06), min(0.75, base_cfg + 0.05), 1.00),
-        (max(0.52, base_temp - 0.10), min(0.78, base_cfg + 0.08), 1.00),
-        (max(0.56, base_temp - 0.04), min(0.74, base_cfg + 0.04), 0.98),
-        (0.55, 0.72, 0.96),
-    ]
+    retry_schedule = infer_v2.build_retry_schedule(base_temp, base_cfg)
 
     best_arr = None
     best_ev = None
@@ -275,13 +273,77 @@ def synth_one_chunk(
     assert best_arr is not None and best_ev is not None
     tp0 = time.monotonic()
     best_ev["pitch"] = infer_v2.measure_pitch_arr(best_arr, sr)
+    init_p50 = best_ev["pitch"]["p50_hz"]
+    hist = running_p50_history if running_p50_history is not None else []
+    pg_init = infer_v2.evaluate_pitch_guard(init_p50, hist, pitch_guard_max_st)
+    pg_best = pg_init
+    pitch_retries_used = 0
+    t_pitch = time.monotonic() - tp0
+
+    if pitch_guard_enabled and pg_init["triggered"] and pitch_guard_max_retries > 0:
+        def _pg_rank(ev_item: dict[str, Any], pg_item: dict[str, Any]) -> tuple:
+            asr_ok = 1 if (ev_item.get("is_clean") and float(ev_item.get("word_similarity", 0.0)) >= infer_v2.NEEDS_REVIEW_WORD_THRESHOLD) else 0
+            in_band = 1 if not pg_item["triggered"] else 0
+            neg_dev = -abs(pg_item["delta_st"]) if pg_item["delta_st"] is not None else -99.0
+            return (asr_ok, in_band, neg_dev, float(ev_item.get("word_similarity", 0.0)), float(ev_item.get("char_similarity", 0.0)))
+
+        best_pg_rank = _pg_rank(best_ev, pg_best)
+        for p_att in range(1, int(pitch_guard_max_retries) + 1):
+            pitch_retries_used += 1
+            attempts_paid += 1
+            p_seed = (int(chunk_seed_base) + (10 + p_att) * 101) & 0x7FFFFFFF
+            p_temp = max(0.42, round(base_temp - 0.02 * p_att, 3))
+            p_cfg = min(0.78, round(base_cfg + 0.03 * p_att, 3))
+            p_speed = base_speed * (closing_mult if is_final_global_chunk else 1.0)
+            ts0 = time.monotonic()
+            raw_arr = infer_v2.synth_raw(model, ch["tts_text"], str(chunk_ref), exag, p_cfg, p_temp, p_seed)
+            proc_arr, cand_dsp = infer_v2.apply_prosody_arr(raw_arr, sr, p_speed, base_pitch_st, use_rb, f"{tag}_pg{p_att}")
+            proc_arr = infer_v2.trim_chunk_edges(proc_arr, sr)
+            t_synth += time.monotonic() - ts0
+            ta0 = time.monotonic()
+            cand_ev = infer_v2.evaluate_chunk_candidate(
+                whisper,
+                proc_arr,
+                sr,
+                ch["tts_text"],
+                max_wpm=max_wpm,
+                measure_pitch=True,
+                alias_map=alias_map,
+            )
+            t_asr += time.monotonic() - ta0
+            pg_cand = infer_v2.evaluate_pitch_guard(cand_ev["pitch"]["p50_hz"], hist, pitch_guard_max_st)
+            cand_pg_rank = _pg_rank(cand_ev, pg_cand)
+            if cand_pg_rank > best_pg_rank:
+                best_arr = proc_arr
+                best_ev = cand_ev
+                best_attempt = attempts_paid
+                best_seed = p_seed
+                best_params_used = (p_temp, p_cfg, round(p_speed, 4))
+                dsp_method = cand_dsp
+                pg_best = pg_cand
+                best_pg_rank = cand_pg_rank
+            if infer_v2.should_accept_chunk_candidate(cand_ev, ref_word_count) and not pg_cand["triggered"]:
+                break
+
     rms_val = float(np.sqrt(np.mean(best_arr * best_arr))) if len(best_arr) else 0.0
     rms_db = round(float(20.0 * np.log10(max(rms_val, 1e-8))), 2)
-    t_pitch = time.monotonic() - tp0
     if best_ev["word_similarity"] < infer_v2.NEEDS_REVIEW_WORD_THRESHOLD:
         best_ev["hallucination_flags"].append(f"low_word_sim:{best_ev['word_similarity']:.4f}")
         best_ev["is_clean"] = False
     needs_review = (not best_ev["is_clean"]) or (best_ev["word_similarity"] < infer_v2.NEEDS_REVIEW_WORD_THRESHOLD)
+
+    pitch_guard_info = {
+        "enabled": bool(pitch_guard_enabled),
+        "initial_p50_hz": init_p50,
+        "running_median_hz": pg_init["running_median_hz"],
+        "initial_delta_st": pg_init["delta_st"],
+        "triggered": bool(pitch_guard_enabled and pg_init["triggered"]),
+        "retries_used": pitch_retries_used,
+        "resolved": bool((not pg_best["triggered"]) if (pitch_guard_enabled and pg_init["triggered"]) else True),
+        "final_p50_hz": best_ev["pitch"]["p50_hz"],
+        "final_delta_st": pg_best["delta_st"],
+        "max_dev_st": float(pitch_guard_max_st),
+    }
 
     meta = {
         "punct_type": punct_type,
@@ -294,6 +356,8 @@ def synth_one_chunk(
         "asr_text": best_ev["asr_text"],
         "attempt_used": best_attempt,
         "attempts_paid": attempts_paid,
+        "pitch_retries_used": pitch_retries_used,
+        "pitch_guard": pitch_guard_info,
         "needs_review": needs_review,
         "exag_used": round(exag, 3),
         "temp_used": round(best_params_used[0], 3),
@@ -357,6 +421,9 @@ def process_render_job(
     copy_to_drive = bool(job.get("copy_to_drive", False))
     q_boost = float(job.get("q_boost", 0.14))
     e_boost = float(job.get("e_boost", 0.16))
+    pitch_guard_enabled = bool(job.get("pitch_guard_enabled", False))
+    pitch_guard_max_st = float(job.get("pitch_guard_max_st", infer_v2.DEFAULT_PITCH_GUARD_MAX_ST))
+    pitch_guard_max_retries = int(job.get("pitch_guard_max_retries", infer_v2.DEFAULT_PITCH_GUARD_MAX_RETRIES))
 
     lex_path = LEXICON_PATH
     if isinstance(job.get("lexicon_cfg"), dict):
@@ -427,6 +494,7 @@ def process_render_job(
     cache_hits = 0
     cache_misses = 0
     results: list[dict[str, Any]] = []
+    running_p50_history: list[float] = []
 
     for item in planned:
         ck = item["cache_key"]
@@ -460,6 +528,10 @@ def process_render_job(
                 chunk_seed_base=item["chunk_seed"],
                 alias_map=alias_map,
                 tag=f"{job_id}_s{item['s_idx']}_c{item['c_idx']}",
+                running_p50_history=running_p50_history,
+                pitch_guard_enabled=pitch_guard_enabled,
+                pitch_guard_max_st=pitch_guard_max_st,
+                pitch_guard_max_retries=pitch_guard_max_retries,
             )
             total_synth_sec += tm["synth_sec"]
             total_asr_sec += tm["asr_sec"]
@@ -477,6 +549,8 @@ def process_render_job(
             total_pitch_io_sec += time.monotonic() - tw0
             cache_misses += 1
 
+        if meta.get("p50_hz") is not None and float(meta["p50_hz"]) > 0:
+            running_p50_history.append(float(meta["p50_hz"]))
         results.append({"item": item, "arr": wav_arr, "meta": meta})
         update_state_cb(
             current_job=job_id,
