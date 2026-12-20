@@ -18,6 +18,7 @@ bank/
 # Hasil render Web UI, job runtime, log OAuth & berkas sementara
 out_ui/
 webui/jobs/
+webui/chunk_cache/
 webui/_tmp_preview/
 finetune/_backup_webui/
 *.zip

@@ -668,6 +668,8 @@ def synthesize_script(
 
             # Run pyin only once on the selected winning chunk candidate
             best_ev["pitch"] = measure_pitch_arr(best_arr, sr)
+            rms_val = float(np.sqrt(np.mean(best_arr * best_arr))) if len(best_arr) else 0.0
+            rms_db = round(float(20.0 * np.log10(max(rms_val, 1e-8))), 2)
             if best_ev["word_similarity"] < NEEDS_REVIEW_WORD_THRESHOLD:
                 best_ev["hallucination_flags"].append(f"low_word_sim:{best_ev['word_similarity']:.4f}")
                 best_ev["is_clean"] = False
@@ -726,6 +728,7 @@ def synthesize_script(
                 "max_wpm": max_wpm,
                 "duration_sec": best_ev["pitch"]["duration_sec"],
                 "p50_hz": best_ev["pitch"]["p50_hz"],
+                "rms_db": rms_db,
                 "hallucination_flags": best_ev["hallucination_flags"],
             })
             print(
@@ -774,7 +777,9 @@ def synthesize_script(
     total_words = len(eval_norm(clean_words_text, alias_map).split())
     overall_wpm = round((total_words / total_dur) * 60.0, 1) if total_dur else 0.0
     mean_chunk_w = round(float(np.mean([c["word_similarity"] for s in sections_report for c in s["chunks"]])), 4)
+    mean_chunk_c = round(float(np.mean([c["char_similarity"] for s in sections_report for c in s["chunks"]])), 4)
     mean_sec_w = round(float(np.mean([s["word_similarity"] for s in sections_report])), 4)
+    mean_sec_c = round(float(np.mean([s["char_similarity"] for s in sections_report])), 4)
 
     summary = {
         "preset": preset_name,
@@ -784,7 +789,9 @@ def synthesize_script(
         "overall_wpm": overall_wpm,
         "overall_pitch": full_pitch,
         "mean_chunk_word_similarity": mean_chunk_w,
+        "mean_chunk_char_similarity": mean_chunk_c,
         "mean_section_word_similarity": mean_sec_w,
+        "mean_section_char_similarity": mean_sec_c,
         "total_retries": total_retries_paid,
         "total_retries_paid": total_retries_paid,
         "total_attempts_paid": total_attempts_paid,
